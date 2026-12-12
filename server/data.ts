@@ -1,5 +1,5 @@
 import { advanceCycles } from './cycles'
-import { profileCards, findItems, playerCards } from '../src/shared'
+import { findItems, playerCards } from '../src/shared'
 export async function catalog(env, file = 'index') {
   return (
     await env.ASSETS.fetch('https://assets.local/data/' + file + '.json')
@@ -166,7 +166,7 @@ export async function lookup(path, q, env) {
     return {
       name: profile.displayName,
       rank: profile.masteryRank,
-      cards: profileCards(profile, stats || p.stats, index),
+      cards: playerCards(profile, stats || p.stats, null, index, []),
     }
   }
   const record = findItems(index, name, path === 'relic' ? 'Relics' : '')[0]

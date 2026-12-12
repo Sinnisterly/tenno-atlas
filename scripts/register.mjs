@@ -20,10 +20,10 @@ const commands = [
     [
       option('username', 'Player name or PC account ID', true),
       option('view', 'Profile card', false, [
+        ['Career', 'Career'],
         ['Current', 'Current loadout'],
         ['Most used', 'Most used'],
         ['Fashion', 'Fashion'],
-        ['Career', 'Career'],
       ]),
     ],
   ],

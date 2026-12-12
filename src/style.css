@@ -720,3 +720,24 @@ footer.wrap {
 .login-help input {
   max-width: 100%;
 }
+
+.profile-tabs {
+  height: auto;
+  gap: 22px;
+  margin: 12px 0 16px;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+.profile-tab {
+  padding: 10px 0;
+  border-bottom: 2px solid transparent;
+}
+.profile-tab[aria-current="page"] {
+  color: var(--gold);
+  border-color: currentColor;
+}
+@media (max-width: 540px) {
+  .profile-tabs {
+    gap: 0 12px;
+  }
+}

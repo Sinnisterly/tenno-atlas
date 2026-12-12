@@ -411,7 +411,7 @@ function cardView(card) {
     <p>Choose a centered screenshot. It stays on this device. Shared links use the standard artwork.</p>
     <input type="file" id="photo" aria-label="Warframe screenshot" accept="image/png,image/jpeg,image/webp">
     <button id="restore">Restore artwork</button><p role="status" id="photo-status"></p></details>` : ''
-  return `<img crossorigin="anonymous" class="card" src="${base}/api/card?${e(q)}" alt="${e([card.name, card.mode, ...card.gear].filter(Boolean).join(', '))}"><div class="actions"><button id="download">Download PNG</button><button id="copy">Copy card link</button></div>${photo}`
+  return `<img crossorigin="anonymous" class="card" data-snapshot="${e(q)}" src="${base}/api/card?${e(q)}" alt="${e([card.name, card.mode, ...card.gear].filter(Boolean).join(', '))}"><div class="actions"><button id="download">Download PNG</button><button id="copy">Copy card link</button></div>${photo}`
 }
 function wirePhoto() {
   const input = $('#photo') as HTMLInputElement
@@ -463,23 +463,16 @@ async function profiles() {
   let result = ''
   if (query) {
     try {
-      const p = await api('profile?' + params)
-      result =
-        '<h2>' +
-        e(p.name) +
-        (p.rank != null ? ' · MR ' + e(p.rank) : '') +
-        '</h2>' +
-        p.cards
-          .map(
-            (c) =>
-              '<a class="more" href="#profile?' +
-              e(cardQuery(c)) +
-              '">' +
-              e(c.mode) +
-              ' →</a>',
-          )
-          .join('') +
-        (p.cards.length ? '' : empty('No equipment data returned.'))
+      const p = await api('profile?' + new URLSearchParams({ q: query }))
+      const selected = p.cards.find(c=>c.mode === params.get('view')) || p.cards[0]
+      const tabs = p.cards.map(c=>{
+        const target = new URLSearchParams({q:query,view:c.mode})
+        return '<a class="profile-tab" href="#profile?' + e(target.toString()) + '"' +
+          (selected===c ? ' aria-current="page"' : '') + '>' + e(c.mode) + '</a>'
+      }).join('')
+      result = selected
+        ? '<nav class="profile-tabs" aria-label="Profile cards">'+tabs+'</nav>'+cardView(selected)
+        : empty('No equipment data returned.')
     } catch (err) {
       result = empty(err.message + ' Try your PC account ID or build a card below.')
     }
@@ -643,7 +636,9 @@ async function route() {
     if ($('#photo')) wirePhoto()
     if ($('#copy'))
       $('#copy').onclick = async () => {
-        await navigator.clipboard.writeText(location.href)
+        const snapshot = new URL(location.href)
+        snapshot.hash = 'profile?' + $('.card').dataset.snapshot
+        await navigator.clipboard.writeText(snapshot.href)
         $('#copy').textContent = 'Link copied'
       }
     if ($('#download'))

@@ -108,8 +108,11 @@ function swatches(colors, x, y, width) {
     )
     .join('')
 }
-function career(card, portrait, badge, accent) {
+function career(card, portrait, badge) {
   const totals = card.totals || []
+  const ink = '#1b202b'
+  const bronze = '#79542e'
+  const gold = '#f1cb89'
   const fields = [
     'Missions completed',
     'Ciphers solved',
@@ -120,28 +123,73 @@ function career(card, portrait, badge, accent) {
   ]
   const stats = fields
     .map((field, i) => {
-      const x = 48 + (i % 3) * 226,
-        y = 338 + Math.floor(i / 3) * 102
+      const x = 48 + (i % 3) * 213
+      const y = 319 + Math.floor(i / 3) * 100
       return (
-        type(x, y, 44, count(totals[i + 1])) +
-        type(x, y + 30, 23, field, accent)
+        type(x, y, 47, count(totals[i + 1]), ink) +
+        type(x, y + 30, 23, field, '#544e48')
       )
     })
     .join('')
-  return `<rect width="1200" height="630" fill="url(#panel)"/>
-    <g transform="translate(708 0)"><rect x="-60" width="650" height="630" fill="url(#aura)"/>${portrait}</g>
-    <rect width="1200" height="630" fill="url(#veil)"/>
-    <rect y="350" width="1200" height="280" fill="url(#fade)"/>
-    <g transform="translate(-1022 8)">${badge}</g>
-    ${type(160, 60, 24, 'CAREER', accent, 4)}
-    ${type(157, 131, Math.min(76, 860 / card.name.length), card.name)}
-    ${type(45, 249, 66, duration(totals[0]))}
-    ${type(650, 239, 25, 'TIME PLAYED', accent, 3, 'end')}
-    <path d="M46 270H660M46 505H1154" stroke="${accent}" opacity=".42"/>
+  const equipment = card.gear
+    .map((name, i) => {
+      const x = 46 + i * 285
+      return (
+        type(
+          x,
+          566,
+          Math.min(36, 425 / (name?.length || 1)),
+          name || 'Unknown',
+        ) + type(x, 602, 25, duration(card.times?.[i]), gold)
+      )
+    })
+    .join('')
+  return `<defs>
+    <linearGradient id="paper" x2="1" y2=".7"><stop stop-color="#fffdf3"/><stop offset="1" stop-color="#e5d9c4"/></linearGradient>
+    <linearGradient id="metal"><stop stop-color="#916734"/><stop offset=".48" stop-color="#ffe7a4"/><stop offset="1" stop-color="#ac7842"/></linearGradient>
+    <clipPath id="hero"><path d="M768 0H1200V478H636Z"/></clipPath>
+    </defs>
+    <rect width="1200" height="630" fill="#11151e"/>
+    <rect width="1200" height="478" fill="url(#paper)"/>
+    <g clip-path="url(#hero)">
+      <rect x="630" width="620" height="505" fill="url(#aura)"/>
+      <g fill="none" stroke="${gold}">
+        <circle cx="965" cy="234" r="207" stroke-width="3"/>
+        <circle cx="965" cy="234" r="222" stroke-dasharray="1 8" stroke-width="8"/>
+        <circle cx="965" cy="234" r="250" opacity=".7"/>
+        <path d="M610 410L1200 24M625 420L1200 44" opacity=".5"/>
+      </g>
+      <g transform="translate(686 6) scale(.94)">${portrait}</g>
+      <rect x="630" y="315" width="570" height="163" fill="url(#fade)"/>
+      ${type(1156, 447, 23, 'TENNO ATLAS', gold, 4, 'end')}
+    </g>
+    <path d="M755 0L623 478" stroke="#a27b46" fill="none"/>
+    <path d="M768 0L636 478" stroke="url(#metal)" stroke-width="6"/>
+    <path d="M38 0H145V132L92 158 38 132Z" fill="${ink}"/>
+    <g transform="translate(-896 -4) scale(.9)">${badge}</g>
+    ${type(172, 59, 24, 'CAREER', bronze, 5)}
+    ${type(169, 128, Math.min(74, 825 / card.name.length), card.name, ink)}
+    <path d="M46 251H667M46 366H640" stroke="#b9a78a" />
+    ${type(48, 220, 24, 'TIME PLAYED', bronze, 3)}
+    ${type(667, 226, 58, duration(totals[0]), ink, 0, 'end')}
     ${stats}
-    ${type(48, 538, 21, 'MOST USED', accent, 3)}
-    ${card.gear.map((name, i) => type(48 + i * 285, 578, Math.min(34, 410 / (name?.length || 1)), name || 'Unknown') + type(48 + i * 285, 609, 22, duration(card.times?.[i]), accent)).join('')}
-    ${type(1150, 465, 24, 'TENNO ATLAS', accent, 3, 'end')}`
+    <rect y="476" width="1200" height="4" fill="url(#metal)"/>
+    ${type(46, 516, 21, 'MOST USED', gold, 4)}
+    <path d="M207 509H1155M309 542V602M594 542V602M879 542V602" stroke="#867557" opacity=".72"/>
+    ${equipment}`
+}
+
+async function cosmeticTile(name, file, i, fashion) {
+  const x = fashion ? 644 + (i % 3) * 201 : 77 + i * 92
+  const y = fashion ? 223 + Math.floor(i / 3) * 123 : 413
+  const r = fashion ? 41 : 36
+  const label = name.replace(' Animation Set', '').replace(' Armor', '')
+  const img = await illustration(file && art(file), x - r, y - r, r * 2)
+  return `<clipPath id="thumb${i}"><circle cx="${x}" cy="${y}" r="${r - 2}"/></clipPath>
+    <circle cx="${x}" cy="${y}" r="${r}" fill="#242935" stroke="#cbbb98" stroke-opacity=".76" stroke-width="1.6"/>
+    <g clip-path="url(#thumb${i})"><circle cx="${x}" cy="${y}" r="${r}" fill="url(#shine)"/>
+    <g filter="url(#detail)">${img}</g></g>
+    ${fashion ? type(x, y + 66, Math.min(23, 352 / label.length), label, '#fffaf4', 0, 'middle') : ''}`
 }
 
 export async function render(card, index, cosmetics = []) {
@@ -158,28 +206,7 @@ export async function render(card, index, cosmetics = []) {
         .filter((n) => typeof n === 'string')
     : []
   const icons = Promise.all(
-    pieces.map(async (name, i) => {
-      const file = cosmeticFile(name)
-      if (!fashion) return illustration(file && art(file), 38 + i * 68, 393, 63)
-      const x = 641 + (i % 3) * 201,
-        y = 184 + Math.floor(i / 3) * 119
-      const img = await illustration(file && art(file), x - 40, y, 80)
-      const label = name.replace(' Animation Set', '').replace(' Armor', '')
-      return (
-        '<g filter="url(#detail)">' +
-        img +
-        '</g>' +
-        type(
-          x,
-          y + 106,
-          Math.min(23, 355 / label.length),
-          label,
-          '#fffaf4',
-          0,
-          'middle',
-        )
-      )
-    }),
+    pieces.map((name, i) => cosmeticTile(name, cosmeticFile(name), i, fashion)),
   )
   const badge = emblem(card.rank)
   const slots = ['Warframes', 'Primary', 'Secondary', 'Melee']
@@ -298,10 +325,10 @@ export async function render(card, index, cosmetics = []) {
       <linearGradient id="panel" x2="1" y2=".6"><stop stop-color="${panel}"/><stop offset="1" stop-color="${base}"/></linearGradient>
       <radialGradient id="aura" cx=".5" cy=".43" r=".58"><stop stop-color="${accent}"/><stop offset=".52" stop-color="${glow}"/><stop offset="1" stop-color="${base}"/></radialGradient>
       <radialGradient id="shine"><stop stop-color="${accent}" stop-opacity=".22"/><stop offset="1" stop-color="${accent}" stop-opacity="0"/></radialGradient><linearGradient id="fade" x2="0" y2="1"><stop stop-color="${base}" stop-opacity="0"/><stop offset="1" stop-color="${base}"/></linearGradient>
-      <linearGradient id="veil"><stop offset=".45" stop-color="${base}"/><stop offset=".56" stop-color="${base}" stop-opacity=".96"/><stop offset=".78" stop-color="${base}" stop-opacity="0"/></linearGradient><clipPath id="left"><path d="M0 0H540L470 630H0Z"/></clipPath>
+      <clipPath id="left"><path d="M0 0H540L470 630H0Z"/></clipPath>
     </defs>`
   const body = careerMode
-    ? career(card, portrait, rankIcon, accent)
+    ? career(card, portrait, rankIcon)
     : `
     <rect width="1200" height="630" fill="url(#panel)"/>
     <g clip-path="url(#left)">
@@ -316,7 +343,7 @@ export async function render(card, index, cosmetics = []) {
       ${portrait}
       <rect y="220" width="550" height="410" fill="url(#fade)"/>
 
-      ${!fashion && artTiles ? '<rect x="30" y="388" width="216" height="72" rx="12" fill="#0c0b12" opacity=".8"/>' + '<g filter="url(#detail)">' + artTiles + '</g>' : ''}
+      ${fashion ? '' : artTiles}
       ${type(40, fashion ? 421 : palette ? 535 : 526, Math.min(81, 625 / frame.length), frame)}
       ${fashion ? type(43, 355, Math.min(22, 540 / (card.skin?.length || 1)), card.skin || 'Warframe', accent, 2) : ''}
       ${palette || (!fashion ? type(44, 579, 29, details(0) || 'WARFRAME', accent, 1) : '')}

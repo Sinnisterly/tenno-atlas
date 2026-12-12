@@ -110,12 +110,38 @@ test('Profile snapshots keep equipped appearance separate from historical usage'
   )
   assert.deepEqual(
     cards.map((c) => c.mode),
-    ['Current loadout', 'Most used', 'Fashion', 'Career'],
+    ['Career', 'Current loadout', 'Most used', 'Fashion'],
   )
-  assert.equal(cards[0].colors[0], '#ffc956')
-  assert.equal(cards[0].kills[0], 0)
-  assert.equal(cards[1].colors, undefined)
-  assert.equal(cards[1].gear[0], 'Volt')
-  assert.deepEqual(cards[2].cosmetics, ['Mag Helmet'])
-  assert.equal(cards[3].totals[0], 300)
+  assert.equal(cards[1].colors[0], '#ffc956')
+  assert.equal(cards[1].kills[0], 0)
+  assert.equal(cards[2].colors, undefined)
+  assert.equal(cards[2].gear[0], 'Volt')
+  assert.deepEqual(cards[3].cosmetics, ['Mag Helmet'])
+  assert.equal(cards[0].totals[0], 300)
+})
+
+test('Career leads username results when available and falls back to gear otherwise', () => {
+  const profile = {
+    displayName: 'Pilot',
+    loadout: { suits: [{ uniqueName: 'volt' }] },
+  }
+  const index = [['Volt', 'Warframes', 0, '', 'volt']]
+  const cards = playerCards(
+    profile,
+    {
+      timePlayedSec: 60,
+      missionsCompleted: 0,
+      weapons: [{ uniqueName: 'volt', equipTime: 60 }],
+    },
+    null,
+    index,
+    [],
+  )
+  assert.equal(cards[0].mode, 'Career')
+  assert.equal(cards[0].totals[1], 0)
+  assert.equal(cards[0].gear[0], 'Volt')
+  assert.equal(
+    playerCards(profile, null, null, index, [])[0].mode,
+    'Current loadout',
+  )
 })

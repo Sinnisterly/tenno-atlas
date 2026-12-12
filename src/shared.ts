@@ -79,11 +79,13 @@ export function cardQuery(card) {
 }
 
 export function playerCards(profile, stats, appearance, index, cosmetics) {
-  const weapons = (stats?.Weapons || []).map((w) => ({
-    uniqueName: w.type,
-    equipTime: w.equipTime,
-    kills: w.kills,
-  }))
+  const weapons =
+    stats?.weapons ??
+    (stats?.Weapons || []).map((w) => ({
+      uniqueName: w.type,
+      equipTime: w.equipTime,
+      kills: w.kills,
+    }))
   const cards: any[] = profileCards(profile, { weapons }, index)
   const current = cards.find((card) => card.mode === 'Current loadout')
   const most = cards.find((card) => card.mode === 'Most used')
@@ -126,8 +128,9 @@ export function playerCards(profile, stats, appearance, index, cosmetics) {
       gear: [current.gear[0], null, null, null],
     })
   }
-  if (stats?.TimePlayedSec != null) {
-    cards.push({
+  const played = stats?.TimePlayedSec ?? stats?.timePlayedSec
+  if (played != null) {
+    cards.unshift({
       name: profile.displayName,
       rank: profile.masteryRank,
       checked: most?.checked || current?.checked || new Date().toISOString(),
@@ -135,13 +138,13 @@ export function playerCards(profile, stats, appearance, index, cosmetics) {
       gear: most?.gear || [null, null, null, null],
       times: most?.times,
       totals: [
-        Math.floor(stats.TimePlayedSec),
-        stats.MissionsCompleted,
-        stats.CiphersSolved,
-        stats.MeleeKills,
-        stats.FishCount,
-        stats.ReviveCount,
-        stats.Deaths,
+        Math.floor(played),
+        stats.MissionsCompleted ?? stats.missionsCompleted,
+        stats.CiphersSolved ?? stats.ciphersSolved,
+        stats.MeleeKills ?? stats.meleeKills,
+        stats.FishCount ?? stats.fishCount,
+        stats.ReviveCount ?? stats.reviveCount,
+        stats.Deaths ?? stats.deaths,
       ],
     })
   }
