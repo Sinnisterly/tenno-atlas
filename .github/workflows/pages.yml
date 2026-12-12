@@ -1,5 +1,8 @@
 name: Publish Tenno Atlas
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 */6 * * *'
 permissions:
   contents: read
   pages: read
@@ -8,6 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
+    if: github.event_name != 'schedule' || github.event.repository.private == false
     runs-on: ubuntu-latest
     env:
       VITE_API_URL: ${{ vars.VITE_API_URL }}
@@ -22,7 +26,12 @@ jobs:
           node -e "const url=new URL(process.env.VITE_API_URL); if(url.protocol!=='https:'||url.origin!==process.env.VITE_API_URL) throw Error('Set VITE_API_URL to your HTTPS Worker origin without a trailing slash')"
       - run: npm ci
       - run: npm test
+      - name: Refresh community item data without running package scripts
+        run: npm install --prefix work/refresh --ignore-scripts --no-audit --no-fund --no-save @wfcd/items@latest
       - run: npm run build
+        env:
+          ATLAS_ITEMS_DIR: work/refresh/node_modules/@wfcd/items/data/json
+      - run: node scripts/check-catalog.mjs
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v4

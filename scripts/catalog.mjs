@@ -1,6 +1,12 @@
 import { copyFileSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { sources } from './sources.mjs'
-const [drops, places, trades] = await sources()
+import { extend } from './releases.mjs'
+const [drops, places, trades, featured] = await sources()
+if (
+  process.env.GITHUB_ACTIONS === 'true' &&
+  (drops.length < 30000 || !places.length)
+)
+  throw Error('Incomplete community data. Keeping the published catalog.')
 const rewards = new Map()
 for (const { place, item, chance } of drops) {
   const key = item.toLowerCase().replace(/^\d+x\s+/, '')
@@ -16,7 +22,12 @@ for (const { place, item, chance } of drops) {
 
 const read = (group) =>
   JSON.parse(
-    readFileSync('node_modules/@wfcd/items/data/json/' + group + '.json'),
+    readFileSync(
+      (process.env.ATLAS_ITEMS_DIR || 'node_modules/@wfcd/items/data/json') +
+        '/' +
+        group +
+        '.json',
+    ),
   )
 const parts = new Map(read('Components').map((x) => [x.uniqueName, x]))
 const items = new Map()
@@ -137,6 +148,7 @@ for (const [name, { era, level, entries }] of relics) {
       'Relics',
     )
 }
+extend(items, drops, featured)
 for (const record of items.values()) {
   if (record.category === 'Relics' && record.drops.length)
     record.vaulted = false
@@ -145,12 +157,15 @@ for (const record of items.values()) {
     return part?.bpCost
       ? 'Market'
       : part?.drops.length
-        ? part.drops.length + ' sources'
-        : 'Details'
+        ? part.drops.length + (part.drops.length === 1 ? ' source' : ' sources')
+        : part?.how
+          ? 'Acquisition'
+          : 'Details'
   })
 }
 const out = 'public/data/'
 mkdirSync(out, { recursive: true })
+writeFileSync(out + 'releases.json', JSON.stringify(featured))
 writeFileSync(out + 'places.json', JSON.stringify(places))
 writeFileSync(out + 'trades.json', JSON.stringify(trades))
 console.log(

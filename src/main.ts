@@ -3,7 +3,7 @@ import '@fontsource/barlow-semi-condensed/latin-700.css'
 import '@fontsource/source-sans-3/latin-400.css'
 import '@fontsource/source-sans-3/latin-600.css'
 import './style.css'
-import { guide } from './guide'
+import { guide, wikiTitles } from './guide'
 import {
   Search,
   Globe2,
@@ -63,6 +63,63 @@ let guideOnly = false
 
 const images = new Map<string, string>()
 const places = new Map<string, string>()
+let releases = []
+function whatsNew() {
+  if (!releases.length) return ''
+  const latest = releases[0]
+  return (
+    '<section class="fresh">' +
+    section(
+      'newspaper',
+      'What’s New',
+      '<a class="gold" href="' +
+        e(latest.url) +
+        '">' +
+        e(latest.release) +
+        ' ↗</a>',
+    ) +
+    '<div class="fresh-list">' +
+    releases
+      .filter((x) => x.release === latest.release)
+      .map(
+        (x) =>
+          '<a href="' +
+          link('items', x.name) +
+          '">' +
+          thumb(x.name) +
+          '<span>' +
+          e(x.name) +
+          '</span></a>',
+      )
+      .join('') +
+    '</div></section>'
+  )
+}
+function normalize(s: string) {
+  return s
+    .replace(/_/g, ' ')
+    .replace(/\band\b/gi, '&')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+}
+function official(record) {
+  if (!record?.how) return ''
+  return (
+    '<aside class="panel acquisition"><small>How to get ' +
+    e(record.name) +
+    '</small><p>' +
+    e(record.how) +
+    '</p><a class="gold" href="' +
+    e(record.source) +
+    '">Official patch notes ↗</a></aside>'
+  )
+}
+async function recordFor(row) {
+  return (await (await fetch('./data/' + row[2] + '.json')).json()).find(
+    (x) => x.name === row[0],
+  )
+}
 function thumb(name, location = false) {
   const place = name.split('/')[0].split(',')[0]
   const item =
@@ -125,25 +182,74 @@ function wireSearch() {
   const form = $('#search')
   if (!form) return
   const input = form.elements.q
+  let timerId: number
+  let pending: AbortController
+  const cancel = () => {
+    clearTimeout(timerId)
+    pending?.abort()
+  }
+  input.addEventListener('blur', cancel)
+  input.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') cancel()
+  })
   const target = ['profile', 'market', 'wiki', 'relic'].includes(page)
     ? page
     : 'items'
   input.oninput = () => {
+    cancel()
     const q = input.value.trim()
     const list = target === 'market' ? trades : index
-    $('#suggest').innerHTML =
-      !q || target === 'profile'
-        ? ''
-        : findItems(list, q, target === 'relic' ? 'Relics' : '')
-            .slice(0, 6)
-            .map(
-              ([name, type]) =>
-                `<a href="${link(target, name)}">${thumb(name)}<b>${e(name)}</b><small>${target === 'market' ? 'Market' : type}</small></a>`,
-            )
-            .join('')
+    const box = $('#suggest')
+    if (!q || target === 'profile') {
+      box.innerHTML = ''
+      return
+    }
+    const local = findItems(
+      list,
+      target === 'wiki' ? normalize(q) : q,
+      target === 'relic' ? 'Relics' : '',
+    ).slice(0, 6)
+    function show(rows) {
+      box.innerHTML = rows
+        .slice(0, 6)
+        .map(
+          ([name, type]) =>
+            `<a href="${link(target, name)}">${thumb(name)}<b>${e(name)}</b><small>${e(target === 'market' ? 'Market' : type)}</small></a>`,
+        )
+        .join('')
+      if (document.querySelector('#suggest i')) icons()
+    }
+    show(local)
+    if (target === 'wiki' && q.length >= 2)
+      timerId = window.setTimeout(async () => {
+        if (!input.isConnected) return
+        const controller = (pending = new AbortController())
+        try {
+          const titles = await wikiTitles(q, controller.signal)
+          if (
+            !box.isConnected ||
+            controller.signal.aborted ||
+            input.value.trim() !== q
+          )
+            return
+          const rows = new Map()
+          for (const row of [...titles.map((t) => [t, 'Wiki']), ...local])
+            if (!rows.has(normalize(row[0]))) rows.set(normalize(row[0]), row)
+          show(
+            [...rows.values()].sort(
+              (a, b) =>
+                Number(normalize(b[0]) === normalize(q)) -
+                Number(normalize(a[0]) === normalize(q)),
+            ),
+          )
+        } catch {
+          /* Local matches stay visible. */
+        }
+      }, 300)
   }
   input.onfocus = input.oninput
   form.onsubmit = (event) => {
+    cancel()
     event.preventDefault()
     $('#suggest').innerHTML = ''
     const next = link(target, input.value.trim())
@@ -181,7 +287,7 @@ setInterval(
 const section = (symbol, title, more = '') =>
   `<div class="heading"><h2>${icon(symbol)}${title}</h2>${more}</div>`
 function home() {
-  return `<div class="hero"><div class="wrap"><h1>Search the Origin System</h1>${searchBox()}<div class="popular">Popular ${['Wisp Prime', 'Galvanized Chamber', 'Axi A1'].map((x) => `<a href="${link('items', x)}">${x}</a>`).join('')}</div></div></div><div class="wrap" id="world">${empty('Loading world cycles...')}</div>`
+  return `<div class="hero"><div class="wrap"><h1>Search the Origin System</h1>${searchBox()}<div class="popular">Popular ${['Wisp Prime', 'Galvanized Chamber', 'Axi A1'].map((x) => `<a href="${link('items', x)}">${x}</a>`).join('')}</div></div></div><div class="wrap">${whatsNew()}</div><div class="wrap" id="world">${empty('Loading world cycles...')}</div>`
 }
 let tier = 'All tiers'
 async function world() {
@@ -370,9 +476,7 @@ async function items() {
     )
   }
   const row = matches[0]
-  const record = (
-    await (await fetch('./data/' + row[2] + '.json')).json()
-  ).find((x) => x.name === row[0])
+  const record = await recordFor(row)
   const { name, info, parts, parent, image, ducats, drops, rewards, category } =
     record
   const refinements = ['Intact', 'Exceptional', 'Flawless', 'Radiant']
@@ -405,7 +509,7 @@ async function items() {
       ' credits</b>.</div></div>'
     : ''
   return `<div class="panel detail">${image ? '<img src="' + art(image) + '" alt="">' : icon('layers')}<div><small>${category}${ducats ? ' · ' + ducats + ' Ducats' : ''}</small><h2>${e(name)}</h2><p>${e(info || '')}</p><div class="facts">${e(facts.join(' · '))}</div><div class="actions"><a href="${wiki(subject)}">Wiki ↗</a>${parent ? '<a href="' + link('items', parent) + '">' + e(parent) + '</a>' : ''}<a hidden data-trade="${e(market)}" href="${link('market', market)}">Market</a></div></div></div>
- ${purchase}<div id="guide" data-title="${e(subject)}"></div>
+ ${purchase}${official(record)}<div id="guide" data-title="${e(subject)}"></div>
  ${parts.length ? section('layers', 'Components') + itemLinks(parts.map((n, i) => [n, record.sources?.[i] || 'Details'])) : ''}
  ${rewards.length ? section('layers', 'Relic rewards') + '<div class="actions levels">' + refinements.map((r) => '<a ' + (name.endsWith(' ' + r) ? 'aria-current="page" ' : '') + 'href="' + link('relic', root + ' ' + r) + '">' + r + '</a>').join('') + '</div>' + itemLinks(rewards.map(([n, ch]) => [n, ch + '%'])) : ''}
  ${drops.length ? section('orbit', 'Drop locations') : ''}${
@@ -438,7 +542,7 @@ async function items() {
          })
          .join('') +
        '</div>'
-     : purchase || parts.length
+     : purchase || parts.length || record.how
        ? ''
        : empty(
            record.vaulted
@@ -798,6 +902,10 @@ async function route() {
   page = path || 'home'
   params = new URLSearchParams(qs)
   query = params.get('q') || ''
+  if (query && ['wiki', 'items', 'relic'].includes(page)) {
+    const key = normalize(query)
+    query = index.find((row) => normalize(row[0]) === key)?.[0] || query.trim()
+  }
   $('nav').innerHTML = Object.entries(pages)
     .filter(([key]) => key !== 'market' || marketEnabled)
     .map(
@@ -842,15 +950,31 @@ async function route() {
     } else if (page === 'profile') content = await profiles()
     else if (page === 'market') content = await market()
     else if (page === 'wiki') {
+      const match = query && index.find((row) => row[0] === query)
+      const record = match ? await recordFor(match) : null
       content = query
         ? '<div id="guide" data-title="' +
           e(query) +
-          '"></div><a class="more" href="' +
+          '"></div>' +
+          official(record) +
+          (record
+            ? '<a class="row panel entry" href="' +
+              link('items', record.name) +
+              '">' +
+              thumb(record.name) +
+              '<b>' +
+              e(record.name) +
+              '</b><span>Item details ' +
+              icon('chevron-right') +
+              '</span></a>'
+            : '') +
+          '<a class="more" href="' +
           wiki(query) +
           '">All wiki results for ' +
           e(query) +
           ' ↗</a>'
-        : section('layers', 'Explore the wiki') +
+        : whatsNew() +
+          section('layers', 'Explore the wiki') +
           '<div class="panel">' +
           [
             'Warframes',
@@ -879,6 +1003,7 @@ async function route() {
     } else if (page === 'updates') {
       const list = await api('updates?preview=1')
       content =
+        whatsNew() +
         '<div class="panel notes">' +
         noteRows(list) +
         '</div>' +
@@ -1067,8 +1192,12 @@ Promise.all([
     .then((rows) => rows.forEach(([name, url]) => places.set(name, url)))
     .catch(() => {}),
   api('config').catch(() => ({ market: false })),
+  fetch('./data/releases.json')
+    .then((r) => r.json())
+    .catch(() => []),
 ])
-  .then(([data, , config]) => {
+  .then(([data, , config, news]) => {
+    releases = news
     for (const [name, , , file] of data) if (file) images.set(name, file)
     guideOnly = !!config.priceGuide
     marketEnabled = config.market || guideOnly

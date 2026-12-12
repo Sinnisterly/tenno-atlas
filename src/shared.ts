@@ -18,7 +18,9 @@ export const cycles = [
 export const wiki = (q: string) =>
   'https://wiki.warframe.com/w/Special:Search?search=' + encodeURIComponent(q)
 export const art = (file: string) =>
-  'https://cdn.warframestat.us/img/' + encodeURIComponent(file)
+  (['Vondar.png', 'Dabormu.png', 'Rain&Shine.png'].includes(file)
+    ? 'https://wiki.warframe.com/images/'
+    : 'https://cdn.warframestat.us/img/') + encodeURIComponent(file)
 export function findItems(index: any[], query: string, group = '') {
   const q = query
     .trim()

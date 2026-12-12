@@ -12,7 +12,10 @@ export default {
     try {
       if (action === 'art') {
         const file = url.searchParams.get('file') || ''
-        if (!/^[a-z0-9][a-z0-9_. ()-]{0,150}\.png$/i.test(file))
+        if (
+          file !== 'Rain&Shine.png' &&
+          !/^[a-z0-9][a-z0-9_. ()-]{0,150}\.png$/i.test(file)
+        )
           return new Response('Invalid artwork name', { status: 400, headers })
         const image = await remote(art(file), 86400)
         return new Response(image.body, {

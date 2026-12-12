@@ -56,7 +56,9 @@ Copy the actual HTTPS Worker origin, without a trailing slash. Visit /api/config
 
 Push the project to your own GitHub repository when ready. In Settings > Pages select GitHub Actions. In Settings > Secrets and variables > Actions > Variables add VITE_API_URL with the HTTPS Worker origin, without a trailing slash. It is public.
 
-In Actions choose Publish Tenno Atlas, then Run workflow on your release branch. This is a manual release. The workflow installs dependencies, runs tests, builds dist, deploys it, then checks the public site in Chrome. A failed check after deployment does not roll back the release.
+In Actions choose Publish Tenno Atlas, then Run workflow on your release branch. Public repositories also refresh every six hours, at 00:23, 06:23, 12:23 and 18:23 UTC. Scheduled runs publish the default branch. GitHub may delay runs or disable them after 60 days without repository activity. Fork owners must enable Actions and configure Pages and VITE_API_URL first.
+
+Each run installs the latest WFCD item data in an isolated directory with package scripts disabled. It rebuilds the catalog, checks sources, publishes Pages and tests the live site in Chrome. A failed build leaves the previous site available. A failed check after deployment does not roll back the release. The schedule only publishes Pages. For the separate Worker copy, run npm run host:deploy when its catalog needs updating.
 
 The Worker serves the admin page after Discord login. Keep the Worker assets enabled even if the public site is on Pages. To check a hosted site again, set SITE_URL in your terminal to the full public URL and run npm run smoke with Chrome installed. TEST_PLAYER_ID is optional. Set it only in a trusted local terminal to include a real PC profile. Clear it afterward. The default check uses a manual card and a synthetic login record. No real game log is required.
 

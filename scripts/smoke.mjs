@@ -1,6 +1,7 @@
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 import assert from 'node:assert/strict'
+import { tau } from './releases.mjs'
 const server = process.env.SITE_URL
   ? null
   : await preview({
@@ -71,6 +72,54 @@ async function checkCard() {
 }
 try {
   await check('World cycles', () => visit('', '.cycle'))
+  await check('Latest equipment', async () => {
+    await page.locator('.fresh-list a').first().waitFor()
+  })
+  for (const { name } of tau)
+    await check('Tau lookup ' + name, async () => {
+      const q = encodeURIComponent(name.toLowerCase())
+      await visit('#wiki?q=' + q, '.acquisition')
+      assert.ok((await page.locator('.acquisition').innerText()).includes(name))
+      if (process.env.TEST_WIKI && !['Rain & Shine', 'Vondar'].includes(name))
+        await page.locator('.reference').waitFor()
+      await page.locator('a.entry').first().click()
+      await page.locator('.detail').waitFor()
+      assert.equal(await page.locator('.detail h2').innerText(), name)
+      assert.ok((await page.locator('.entry').count()) >= 3)
+      await page
+        .getByText(name + ' Blueprint', { exact: true })
+        .first()
+        .click()
+      await page
+        .getByRole('heading', { name: name + ' Blueprint', exact: true })
+        .waitFor()
+      if (name === 'Brysko')
+        assert.match(
+          await page.locator('.acquisition').innerText(),
+          /Tau quest/,
+        )
+      else
+        assert.match(
+          await page.locator('#results').innerText(),
+          name.endsWith('Prime') ? /Relic/ : /Fornax/,
+        )
+    })
+  if (process.env.TEST_WIKI)
+    await check('Live wiki prefix search and article redirects', async () => {
+      await visit('#wiki', '#search input')
+      await page.fill('#search input', 'kullervo pri')
+      await page
+        .locator('#suggest a')
+        .filter({ hasText: 'Kullervo Prime' })
+        .filter({ has: page.locator('small', { hasText: 'Wiki' }) })
+        .first()
+        .waitFor()
+      await visit('#wiki?q=kullervo%20prime', '.reference')
+      assert.match(
+        await page.locator('.reference').innerText(),
+        /Kullervo\/Prime/,
+      )
+    })
   await check('Player guide and privacy notice', async () => {
     for (const file of ['player-guide.txt', 'privacy.txt']) {
       const r = await page.request.get(new URL(file, url).href)

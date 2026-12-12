@@ -1,5 +1,7 @@
 Tenno Atlas privacy
 
+Wiki search sends suggestions to the Warframe Wiki as you type. Wiki and item pages also request article excerpts and images. Profile searches do not use wiki autocomplete.
+
 The browser reads EE.log on your device and extracts the latest matching login. Your screenshot stays in the browser. The account ID or search term is sent to this installation's API when you search. The API requests Warframe or WFCD data. Profile responses can be cached for five minutes. Search terms can appear in browser history and hosting logs.
 
 Remember saves a name and PC account ID in local storage on this browser until you choose Forget profile or clear site data. A card link contains the selected stats, name and equipment in its URL. Anyone with the link can see that snapshot.
