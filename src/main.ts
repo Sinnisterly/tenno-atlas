@@ -57,6 +57,9 @@ const icons = () =>
   })
 const icon = (name: string) => '<i data-lucide="' + name + '"></i>'
 const base = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
+let marketEnabled = false
+let lastProfile: { id: string; expires: number; value: any }
+let cardUrl = ''
 export async function api(path, options = {}) {
   const r = await fetch(base + '/api/' + path, options)
   if (!r.headers.get('content-type')?.includes('json'))
@@ -237,6 +240,7 @@ async function world() {
     show()
     icons()
   } catch (err) {
+    if (!host.isConnected) return
     host.innerHTML = empty(err.message) + '<button id="retry">Retry</button>'
     host.querySelector('button').onclick = world
   }
@@ -288,7 +292,7 @@ async function items() {
   const root = name.replace(/ (Intact|Exceptional|Flawless|Radiant)$/, '')
   const market =
     category === 'Warframes' && name.endsWith(' Prime') ? name + ' Set' : name
-  return `<div class="panel detail"><img src="${art(image)}" alt=""><div><small>${category}${ducats ? ' · ' + ducats + ' Ducats' : ''}</small><h2>${e(name)}</h2><p>${e(info)}</p><div class="actions"><a href="${link('market', market)}">Market</a><a href="${wiki(parent || name)}">Wiki ↗</a>${parent ? '<a href="' + link('items', parent) + '">' + e(parent) + '</a>' : ''}</div></div></div>
+  return `<div class="panel detail"><img src="${art(image)}" alt=""><div><small>${category}${ducats ? ' · ' + ducats + ' Ducats' : ''}</small><h2>${e(name)}</h2><p>${e(info)}</p><div class="actions">${marketEnabled ? '<a href="' + link('market', market) + '">Market</a>' : ''}<a href="${wiki(parent || name)}">Wiki ↗</a>${parent ? '<a href="' + link('items', parent) + '">' + e(parent) + '</a>' : ''}</div></div></div>
  ${parts.length ? section('layers', 'Components') + itemLinks(parts.map((n) => [n, 'Drops'])) : ''}
  ${rewards.length ? section('layers', 'Relic rewards') + '<div class="actions">' + refinements.map((r) => '<a href="' + link('relic', root + ' ' + r) + '">' + r + '</a>').join('') + '</div>' + itemLinks(rewards.map(([n, ch]) => [n, ch + '%'])) : ''}
  ${section('orbit', 'Drop locations')}${
@@ -321,6 +325,7 @@ async function items() {
  }`
 }
 async function market() {
+  if (!marketEnabled) return empty('Market is disabled on this host.')
   if (!trades.length) {
     trades = await api('trades')
     if (document.activeElement === $('#search input'))
@@ -407,11 +412,14 @@ async function market() {
 }
 function cardView(card) {
   const q = cardQuery(card)
-  const photo = card.mode === 'Fashion' ? `<details class="login-help"><summary>Use a screenshot for this PNG</summary>
+  const photo =
+    card.mode === 'Fashion'
+      ? `<details class="login-help"><summary>Use a screenshot for this PNG</summary>
     <p>Choose a centered screenshot. It stays on this device. Shared links use the standard artwork.</p>
     <input type="file" id="photo" aria-label="Warframe screenshot" accept="image/png,image/jpeg,image/webp">
-    <button id="restore">Restore artwork</button><p role="status" id="photo-status"></p></details>` : ''
-  return `<img crossorigin="anonymous" class="card" data-snapshot="${e(q)}" src="${base}/api/card?${e(q)}" alt="${e([card.name, card.mode, ...card.gear].filter(Boolean).join(', '))}"><div class="actions"><button id="download">Download PNG</button><button id="copy">Copy card link</button></div>${photo}`
+    <button id="restore">Restore artwork</button><p role="status" id="photo-status"></p></details>`
+      : ''
+  return `<img crossorigin="anonymous" class="card" data-snapshot="${e(q)}" hidden alt="${e([card.name, card.mode, ...card.gear].filter(Boolean).join(', '))}"><p id="rendering" role="status">Drawing card...</p><div class="actions"><button id="download" disabled>Download PNG</button><button id="copy">Copy card link</button></div>${photo}`
 }
 function wirePhoto() {
   const input = $('#photo') as HTMLInputElement
@@ -438,16 +446,17 @@ function wirePhoto() {
         canvas.width = 1200
         canvas.height = 630
         const ctx = canvas.getContext('2d')
-        ctx.drawImage(artwork,0,0)
-        const scale = Math.max(540/photo.width,330/photo.height)
-        const w = photo.width * scale, h = photo.height * scale
+        ctx.drawImage(artwork, 0, 0)
+        const scale = Math.max(540 / photo.width, 330 / photo.height)
+        const w = photo.width * scale,
+          h = photo.height * scale
         ctx.beginPath()
-        ctx.moveTo(0,0)
-        ctx.lineTo(539,0)
-        ctx.lineTo(502,330)
-        ctx.lineTo(0,330)
+        ctx.moveTo(0, 0)
+        ctx.lineTo(539, 0)
+        ctx.lineTo(502, 330)
+        ctx.lineTo(0, 330)
         ctx.clip()
-        ctx.drawImage(photo,(540-w)/2,(330-h)/2,w,h)
+        ctx.drawImage(photo, (540 - w) / 2, (330 - h) / 2, w, h)
         card.src = canvas.toDataURL('image/png')
         status.textContent = 'Screenshot applied to the PNG.'
       } finally {
@@ -458,27 +467,84 @@ function wirePhoto() {
     }
   }
 }
+const savedKey = 'tenno-atlas:profile:' + location.pathname
+function savedProfile() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(savedKey))
+    if (typeof saved?.name === 'string' && /^[a-f0-9]{24}$/i.test(saved.id))
+      return saved
+  } catch {}
+}
 async function profiles() {
+  const saved = savedProfile()
+  const targetId =
+    saved && query.toLowerCase() === saved.name.toLowerCase() ? saved.id : query
+  let remember = ''
+
   if (params.has('card')) return cardView(JSON.parse(params.get('card')))
   let result = ''
   if (query) {
     try {
-      const p = await api('profile?' + new URLSearchParams({ q: query }))
-      const selected = p.cards.find(c=>c.mode === params.get('view')) || p.cards[0]
-      const tabs = p.cards.map(c=>{
-        const target = new URLSearchParams({q:query,view:c.mode})
-        return '<a class="profile-tab" href="#profile?' + e(target.toString()) + '"' +
-          (selected===c ? ' aria-current="page"' : '') + '>' + e(c.mode) + '</a>'
-      }).join('')
+      const cached =
+        lastProfile?.id === targetId && lastProfile.expires > Date.now()
+      const p = cached
+        ? lastProfile.value
+        : await api('profile?' + new URLSearchParams({ q: targetId }))
+      if (!cached)
+        lastProfile = { id: targetId, expires: Date.now() + 120000, value: p }
+      if (/^[a-f0-9]{24}$/i.test(targetId) && saved?.id !== targetId) {
+        remember =
+          '<button id="remember" data-id="' +
+          e(targetId) +
+          '" data-name="' +
+          e(p.name) +
+          '">Remember ' +
+          e(p.name) +
+          ' on this device</button>'
+      }
+      const selected =
+        p.cards.find((c) => c.mode === params.get('view')) || p.cards[0]
+      const tabs = p.cards
+        .map((c) => {
+          const target = new URLSearchParams({ q: query, view: c.mode })
+          return (
+            '<a class="profile-tab" href="#profile?' +
+            e(target.toString()) +
+            '"' +
+            (selected === c ? ' aria-current="page"' : '') +
+            '>' +
+            e(c.mode) +
+            '</a>'
+          )
+        })
+        .join('')
       result = selected
-        ? '<nav class="profile-tabs" aria-label="Profile cards">'+tabs+'</nav>'+cardView(selected)
+        ? '<nav class="profile-tabs" aria-label="Profile cards">' +
+          tabs +
+          '</nav>' +
+          cardView(selected)
         : empty('No equipment data returned.')
     } catch (err) {
-      result = empty(err.message + ' Try your PC account ID or build a card below.')
+      result = empty(
+        err.message + ' Try your PC account ID or build a card below.',
+      )
     }
   }
   return (
+    (saved || remember
+      ? '<div class="actions">' +
+        (saved
+          ? '<a href="' +
+            link('profile', saved.name) +
+            '">Open ' +
+            e(saved.name) +
+            '</a><button id="forget">Forget profile</button>'
+          : '') +
+        remember +
+        '<span id="storage-status" role="status"></span></div>'
+      : '') +
     result +
+    '<p><a class="gold" href="./player-guide.txt" download>Download player instructions</a> · <a class="gold" href="./privacy.txt">Privacy</a></p>' +
     `<details class="login-help">
       <summary>Find my account ID on Windows</summary>
       <p>Sign in to Warframe and load into your Orbiter. Choose the file below by pasting <code>%LOCALAPPDATA%\\Warframe\\EE.log</code> into the file picker.</p>
@@ -512,12 +578,15 @@ async function profiles() {
   )
 }
 async function route() {
+  if (cardUrl) URL.revokeObjectURL(cardUrl)
+  cardUrl = ''
   const id = ++version
   const [path, qs] = location.hash.slice(1).split('?')
   page = path || 'home'
   params = new URLSearchParams(qs)
   query = params.get('q') || ''
   $('nav').innerHTML = Object.entries(pages)
+    .filter(([key]) => key !== 'market' || marketEnabled)
     .map(
       ([key, label]) =>
         '<a class="' +
@@ -584,34 +653,65 @@ async function route() {
     if (id !== version) return
     host.innerHTML = content
     icons()
-    const fileInput = $('#login-file') as HTMLInputElement
-    if (fileInput) fileInput.onchange = async () => {
-      const file = fileInput.files?.[0]
-      if (!file) return
-      const status = $('#login-status')
-      const search = $('#search input') as HTMLInputElement
-      search.value = ''
-      status.textContent = 'Checking for a login...'
-      try {
-        if (file.name.toLowerCase() !== 'ee.log') {
-          status.textContent = 'Choose the EE.log file from your Warframe folder.'
-          return
+    for (const action of ['remember', 'forget']) {
+      const button = $('#' + action)
+      if (!button) continue
+      button.onclick = () => {
+        try {
+          if (action === 'forget') {
+            localStorage.removeItem(savedKey)
+            lastProfile = undefined
+          } else
+            localStorage.setItem(
+              savedKey,
+              JSON.stringify({
+                name: button.dataset.name,
+                id: button.dataset.id,
+              }),
+            )
+          if (action === 'forget') location.hash = '#profile'
+          else location.hash = link('profile', button.dataset.name)
+          if (!query) route()
+        } catch {
+          $('#storage-status').textContent = 'Browser storage unavailable.'
         }
-        const login = findLogin(await file.text())
-        if (fileInput.files?.[0] !== file) return
-        if (!login) {
-          status.textContent = 'No login found. Sign in to Warframe and choose EE.log again.'
-          return
-        }
-        search.value = login.id
-        status.textContent = 'Found ' + login.name + '. Press Enter in the search box to look up this profile.'
-        search.focus()
-      } catch {
-        status.textContent = 'Could not read EE.log. Choose the file again or enter your account ID.'
-      } finally {
-        if (fileInput.files?.[0] === file) fileInput.value = ''
       }
     }
+    const fileInput = $('#login-file') as HTMLInputElement
+    if (fileInput)
+      fileInput.onchange = async () => {
+        const file = fileInput.files?.[0]
+        if (!file) return
+        const status = $('#login-status')
+        const search = $('#search input') as HTMLInputElement
+        search.value = ''
+        status.textContent = 'Checking for a login...'
+        try {
+          if (file.name.toLowerCase() !== 'ee.log') {
+            status.textContent =
+              'Choose the EE.log file from your Warframe folder.'
+            return
+          }
+          const login = findLogin(await file.text())
+          if (fileInput.files?.[0] !== file) return
+          if (!login) {
+            status.textContent =
+              'No login found. Sign in to Warframe and choose EE.log again.'
+            return
+          }
+          search.value = login.id
+          status.textContent =
+            'Found ' +
+            login.name +
+            '. Press Enter in the search box to look up this profile.'
+          search.focus()
+        } catch {
+          status.textContent =
+            'Could not read EE.log. Choose the file again or enter your account ID.'
+        } finally {
+          if (fileInput.files?.[0] === file) fileInput.value = ''
+        }
+      }
     if ($('#filters'))
       $('#filters').onsubmit = (ev) => {
         ev.preventDefault()
@@ -633,7 +733,21 @@ async function route() {
             mode: 'Player-selected loadout',
           })
       }
-    if ($('#photo')) wirePhoto()
+    const preview = $('.card')
+    if (preview) {
+      const card = JSON.parse(
+        new URLSearchParams(preview.dataset.snapshot).get('card'),
+      )
+      const { drawCard } = await import('./draw')
+      const png = await drawCard(card, index, base)
+      if (id !== version) return
+      cardUrl = URL.createObjectURL(png)
+      preview.src = cardUrl
+      preview.hidden = false
+      $('#rendering').remove()
+      $('#download').disabled = false
+      if ($('#photo')) wirePhoto()
+    }
     if ($('#copy'))
       $('#copy').onclick = async () => {
         const snapshot = new URL(location.href)
@@ -655,12 +769,15 @@ async function route() {
         setTimeout(() => URL.revokeObjectURL(a.href), 10000)
       }
   } catch (err) {
-    host.innerHTML = empty(err.message)
+    if (id === version) host.innerHTML = empty(err.message)
   }
 }
-fetch('./data/index.json')
-  .then((r) => r.json())
-  .then((data) => {
+Promise.all([
+  fetch('./data/index.json').then((r) => r.json()),
+  api('config').catch(() => ({ market: false })),
+])
+  .then(([data, config]) => {
+    marketEnabled = config.market
     index = data
     route()
     window.onhashchange = route

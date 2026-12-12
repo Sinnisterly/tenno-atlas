@@ -1,4 +1,4 @@
-import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 
 const read = (group) =>
   JSON.parse(
@@ -42,6 +42,7 @@ for (const group of [
 }
 const out = 'public/data/'
 mkdirSync(out, { recursive: true })
+copyFileSync('server/OFL.txt', out + 'Barlow-license.txt')
 const buckets = Array.from({ length: 96 }, () => [])
 const index = Array.from(items.values(), (x, i) => {
   const bucket = i % 96
@@ -58,3 +59,12 @@ const cosmetics = [...read('Skins'), ...read('Sigils')]
   .filter((item) => item.imageName && item.name)
   .map((item) => [item.uniqueName, item.name, item.imageName])
 writeFileSync(out + 'cosmetics.json', JSON.stringify(cosmetics))
+
+writeFileSync(
+  out + 'gear.json',
+  JSON.stringify(
+    index.filter((x) =>
+      ['Warframes', 'Primary', 'Secondary', 'Melee'].includes(x[1]),
+    ),
+  ),
+)

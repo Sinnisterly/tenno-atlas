@@ -1,4 +1,7 @@
-import { catalog, lookup } from './data'
+import wasm from '@resvg/resvg-wasm/index_bg.wasm'
+import font from './Barlow.ttf'
+import { art } from '../src/shared'
+import { catalog, lookup, remote } from './data'
 import { render } from './card'
 import { discord, scheduled } from './discord'
 export default {
@@ -7,10 +10,24 @@ export default {
     const action = url.pathname.split('/').pop()
     const headers = { 'Access-Control-Allow-Origin': '*' }
     try {
+      if (action === 'art') {
+        const file = url.searchParams.get('file') || ''
+        if (!/^[a-z0-9][a-z0-9_. ()-]{0,150}\.png$/i.test(file))
+          return new Response('Invalid artwork name', { status: 400, headers })
+        const image = await remote(art(file), 86400)
+        return new Response(image.body, {
+          headers: {
+            ...headers,
+            'Content-Type': 'image/png',
+            'Cache-Control': 'public, max-age=86400',
+            'X-Content-Type-Options': 'nosniff',
+          },
+        })
+      }
       if (action === 'config')
         return Response.json(
           {
-            discord: env.DISCORD_ID || false,
+            discord: (env.DB && env.DISCORD_ID) || false,
             market: env.MARKET_ENABLED === 'true',
           },
           { headers },
@@ -22,6 +39,11 @@ export default {
       )
         return await discord(request, env, ctx)
       if (action === 'card') {
+        if (env.SELF_HOSTED_PNG !== 'true')
+          return new Response('Render this card in the browser.', {
+            status: 404,
+            headers,
+          })
         const card = JSON.parse(url.searchParams.get('card'))
         if (
           !card ||
@@ -43,6 +65,8 @@ export default {
               card.cosmetics || card.skin
                 ? await catalog(env, 'cosmetics')
                 : [],
+              wasm,
+              font,
             ),
           ).buffer,
           {

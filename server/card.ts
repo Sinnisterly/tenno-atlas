@@ -1,7 +1,5 @@
 import { Resvg, initWasm } from '@resvg/resvg-wasm'
-import wasm from '@resvg/resvg-wasm/index_bg.wasm'
-import font from './Barlow.ttf'
-import { art, escape } from '../src/shared'
+import { art as catalogArt, escape } from '../src/shared'
 let ready: Promise<void>
 
 function portraitPalette(portrait: string) {
@@ -178,7 +176,7 @@ function career(card, portrait, badge, weapons, accent, base) {
     ${weapons.join('')}`
 }
 
-async function cosmeticTile(name, file, i, fashion) {
+async function cosmeticTile(name, file, i, fashion, art) {
   const x = fashion ? 644 + (i % 3) * 201 : 77 + i * 92
   const y = fashion ? 223 + Math.floor(i / 3) * 123 : 413
   const r = fashion ? 41 : 36
@@ -191,8 +189,18 @@ async function cosmeticTile(name, file, i, fashion) {
     ${fashion ? type(x, y + 66, Math.min(23, 352 / label.length), label, '#fffaf4', 0, 'middle') : ''}`
 }
 
-export async function render(card, index, cosmetics = []) {
-  ready ??= initWasm(wasm)
+export async function render(
+  card,
+  index,
+  cosmetics,
+  wasm: WebAssembly.Module | ArrayBuffer,
+  font: ArrayBuffer,
+  art = catalogArt,
+) {
+  ready ??= initWasm(wasm).catch((error) => {
+    ready = undefined
+    throw error
+  })
   await ready
   const frame = card.gear[0] || 'Unknown'
   const fashion = card.mode === 'Fashion'
@@ -205,7 +213,9 @@ export async function render(card, index, cosmetics = []) {
         .filter((n) => typeof n === 'string')
     : []
   const icons = Promise.all(
-    pieces.map((name, i) => cosmeticTile(name, cosmeticFile(name), i, fashion)),
+    pieces.map((name, i) =>
+      cosmeticTile(name, cosmeticFile(name), i, fashion, art),
+    ),
   )
   const badge = emblem(card.rank)
   const slots = ['Warframes', 'Primary', 'Secondary', 'Melee']

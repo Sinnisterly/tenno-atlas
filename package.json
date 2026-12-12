@@ -18,7 +18,11 @@
     "dev": "npm run catalog && vite",
     "worker": "npm run build && wrangler dev",
     "build": "npm run catalog && tsc --noEmit && tsc -p server && vite build",
-    "test": "node --test tests/*.test.ts"
+    "test": "node --test tests/*.test.ts",
+    "configure": "node scripts/configure.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "host:check": "npm run build && wrangler deploy --dry-run --config wrangler.host.json",
+    "host:deploy": "npm run build && wrangler deploy --config wrangler.host.json"
   },
   "devDependencies": {
     "prettier": "^3.10.2"

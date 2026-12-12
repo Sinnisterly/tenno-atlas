@@ -1,0 +1,9 @@
+Tenno Atlas privacy
+
+The browser reads EE.log on your device and extracts the latest matching login. Your screenshot stays in the browser. The account ID or search term is sent to this installation's API when you search. The API requests Warframe or WFCD data. Profile responses can be cached for five minutes. Search terms can appear in browser history and hosting logs.
+
+Remember saves a name and PC account ID in local storage on this browser until you choose Forget profile or clear site data. A card link contains the selected stats, name and equipment in its URL. Anyone with the link can see that snapshot.
+
+Discord receives slash command inputs. For account ID searches, use the website if you prefer to keep the ID out of Discord. Bot administrators authorize access to their Discord identity and server list. The host stores the OAuth session token for one hour and cleans expired sessions on its scheduled run. Server settings are stored by server ID. Delivery history expires after 90 days on the scheduled run. /link stores your Discord user ID, server ID and chosen Warframe ID until you use /unlink or the operator deletes the record. This shortcut does not verify ownership. Contact your host for deletion.
+
+The browser loads artwork from the Warframe community CDN and wiki. Optional market data comes from Warframe.market. Follow external services' own privacy terms.

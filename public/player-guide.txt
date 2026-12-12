@@ -1,0 +1,22 @@
+TENNO ATLAS | Find your Warframe profile on Windows
+
+1. Sign in to Warframe and load into your Orbiter.
+2. Open Profiles in Tenno Atlas. Select Find my account ID on Windows.
+3. Click Choose File. Paste the following path into the File name box and press Enter.
+
+   %LOCALAPPDATA%\Warframe\EE.log
+
+4. Check the player name shown by Tenno Atlas. If it is yours, press Enter in the search box.
+5. Career opens when playtime is available. Choose Current loadout, Most used, or Fashion for a different view. Select Download PNG to save the card.
+
+Keep EE.log private. The website reads it on your device. The profile lookup sends the account ID when you search. Never attach your log to a Discord message.
+
+If the game log has no matching login, sign back in and select the file again. You can also enter your 24-character PC account ID directly or use Build a loadout card. Username searches can fail even for active accounts.
+
+Copy card link shares a snapshot of the selected card. A screenshot you add to Fashion stays on your device and appears only in the downloaded PNG.
+
+Discord is optional. If your server has Tenno Atlas installed, use /profile and choose a view. Prefer the website for account IDs you want to keep out of Discord.
+
+Choose Remember on this device to save one verified name and ID in this browser. Open Profiles to return to that player or choose Forget profile to remove the saved entry. Avoid saving on shared computers. Browser history may still contain past searches.
+
+On Discord, /link saves a PC ID for your Discord user on the current server. Its confirmation is private. /profile displays the resulting card link in the channel. /unlink deletes the shortcut.

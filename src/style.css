@@ -732,7 +732,7 @@ footer.wrap {
   padding: 10px 0;
   border-bottom: 2px solid transparent;
 }
-.profile-tab[aria-current="page"] {
+.profile-tab[aria-current='page'] {
   color: var(--gold);
   border-color: currentColor;
 }
@@ -740,4 +740,23 @@ footer.wrap {
   .profile-tabs {
     gap: 0 12px;
   }
+}
+
+.alert-preview {
+  grid-column: 1 / -1;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #111419;
+}
+.alert-preview small {
+  color: var(--muted);
+}
+#preview {
+  margin-top: 10px;
+  overflow: auto;
+}
+button:disabled {
+  opacity: 0.65;
+  cursor: wait;
 }

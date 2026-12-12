@@ -1,24 +1,84 @@
-Tenno Atlas setup
+Tenno Atlas | Self-hosting and release guide
 
-Local website
-Use Node.js 24 or later. From the project folder, run npm ci, then npm run worker.
-Once Wrangler starts, open http://localhost:8787. For live frontend edits, run npm run dev in another terminal and open http://localhost:5173.
-The catalog comes from @wfcd/items. Run npm update @wfcd/items and rebuild to refresh it.
+Choose one installation per bot. You control the Cloudflare account, Discord application, database and secrets. The same installation can serve multiple Discord servers. Players never need hosting credentials. You can also run the site without Discord.
 
-Website and GitHub Pages
-1. Create a Cloudflare Worker with a unique name in wrangler.jsonc. Set SITE_URL to the full GitHub Pages URL including the trailing slash.
-2. Set MARKET_ENABLED to "false" for public deployments until you have contacted Warframe.market staff. Review https://warframe.market/tos and https://docs.warframe.market/docs/rules/overview/.
-3. Run npm run build and npx wrangler deploy. Copy the public Worker origin, without a trailing slash.
-4. Set VITE_API_URL to that origin in .env.local. Rebuild and deploy the Worker again so its dashboard uses the same production configuration. Publish the contents of dist as the GitHub Pages artifact, including the data folder. Keep secrets out of VITE variables.
-5. Test a fresh URL, an item, a card download, and rotations. The website works without Discord.
+Free setup
+Use a public GitHub repository for GitHub Pages and a Cloudflare Workers Free account with a workers.dev address. A Worker can serve both the site and API if you prefer to skip GitHub Pages. Discord support also uses D1 Free and one scheduled trigger. Stay on free plans. Requests can fail when usage reaches a quota. Monitor CPU, requests, and D1 usage in Cloudflare. Check https://developers.cloudflare.com/workers/platform/limits/ and https://developers.cloudflare.com/d1/platform/limits/.
 
-Optional Discord app
-1. Create a dedicated application at https://discord.com/developers/applications. Enable server installs with bot and applications.commands. Grant View Channels and Manage Webhooks in the channels where it will post.
-2. Run npx wrangler d1 create tenno-atlas. Add the returned database ID in wrangler.jsonc under a top-level d1_databases array with binding DB and database_name tenno-atlas. Apply npx wrangler d1 execute tenno-atlas --remote --file server/schema.sql.
-3. Add DISCORD_ID (application ID), PUBLIC_KEY (Discord public key), and TEST_GUILD (your test server ID) under vars. Add "triggers": {"crons":["*/5 * * * *"]} at the top level. Set BOT_TOKEN and CLIENT_SECRET separately with npx wrangler secret put BOT_TOKEN and npx wrangler secret put CLIENT_SECRET. Deploy the Worker.
-4. Set the interactions URL to your Worker origin plus /api/interactions and add the OAuth redirect at /auth/callback on the same origin. Use HTTPS. In the shell, set DISCORD_ID, BOT_TOKEN, and TEST_GUILD locally. Run node scripts/register.mjs to register the test server commands. Remove the token from the shell afterward.
-5. Open Discord on the site, install the app, sign in, and choose a server where you have Manage Server. Choose a text channel, preview the test post, send the test, then save. Feeds start off. Review delivery history after the next event.
-6. For a two-server trial use a separate deployment or remove TEST_GUILD from the Worker and register the second server's commands using its ID in the shell. Verify permission checks and isolation before enabling public installs. For global commands omit TEST_GUILD in both places and register again. Remove obsolete server command registrations through the Discord API.
+The browser generates all four PNGs. Discord displays Components V2 summaries with a link to the selected card. Leave SELF_HOSTED_PNG false on Workers Free. The optional server renderer is CPU intensive. A shared snapshot contains the information displayed on the card. Read privacy.txt before inviting others.
+
+1. Prepare your installation
+
+Install Node.js 24 or newer. In a fresh copy of the source directory run these commands in order.
+
+npm ci
+npm test
+npx wrangler login
+
+For development only, npm run worker starts a local preview. Use npm run build to regenerate the catalog and check both TypeScript projects. Update @wfcd/items and rebuild both hosts when you refresh game data.
+
+Decide on your final site URL. Use https://OWNER.github.io/REPO/ for Pages. For a Worker-only installation use https://WORKER.SUBDOMAIN.workers.dev/ and confirm the subdomain in Cloudflare. Include the trailing slash.
+
+2. Optional Discord preparation
+
+Create your own application at https://discord.com/developers/applications. Use a dedicated application so registered commands belong to this installation. Enable Guild Install with the bot and applications.commands scopes. Grant View Channels and Manage Webhooks in alert channels. Copy the application ID and public key from General Information. Enable Discord Developer Mode and copy your test server ID. Start with a server you manage.
+
+Create a database in your Cloudflare account. Replace tenno-atlas with a unique name if needed.
+
+npx wrangler d1 create tenno-atlas
+
+Save the returned database ID. Each separate bot installation needs its own database.
+
+3. Configure the public Worker
+
+npm run configure
+
+Choose a unique Worker name. Enter the site URL from step 1. Review https://docs.warframe.market/docs/rules/overview/ and https://warframe.market/tos before enabling Market. It defaults to off. Use the same choice for slash commands. Cloud providers may be blocked even if local requests succeed.
+
+Choose Discord only if you completed step 2. The wizard writes wrangler.host.json, which Git ignores. Rerunning it replaces this local configuration. Keep tokens out of this file, GitHub Pages and all VITE variables.
+
+npm run host:check
+
+With Discord enabled, apply the schema. Repeat this command when updating an existing installation. Use your database name.
+
+npx wrangler d1 execute tenno-atlas --config wrangler.host.json --remote --file server/schema.sql
+
+Deploy the Worker. Build it without a VITE_API_URL override so its own admin dashboard talks to its own origin.
+
+npm run host:deploy
+
+Copy the actual HTTPS Worker origin, without a trailing slash. Visit /api/config on that origin. Check the Market flag and Discord application ID. If the origin differs from your intended Worker-only site URL, update SITE_URL in wrangler.host.json and redeploy.
+
+4. Optional GitHub Pages
+
+Push the project to your own GitHub repository when ready. In Settings > Pages select GitHub Actions. In Settings > Secrets and variables > Actions > Variables add VITE_API_URL with the HTTPS Worker origin, without a trailing slash. It is public.
+
+In Actions choose Publish Tenno Atlas, then Run workflow on your release branch. This is a manual release. The workflow installs dependencies, runs tests, builds dist, deploys it, then checks the public site in Chrome. A failed check after deployment does not roll back the release.
+
+The Worker serves the admin page after Discord login. Keep the Worker assets enabled even if the public site is on Pages. To check a hosted site again, set SITE_URL in your terminal to the full public URL and run npm run smoke with Chrome installed. TEST_PLAYER_ID is optional. Set it only in a trusted local terminal to include a real PC profile. Clear it afterward. The default check uses a manual card and a synthetic login record. No real game log is required.
+
+5. Optional Discord activation
+
+Use Wrangler's interactive prompts for the bot token and OAuth client secret from your own Discord application.
+
+npx wrangler secret put BOT_TOKEN --config wrangler.host.json
+npx wrangler secret put CLIENT_SECRET --config wrangler.host.json
+
+In the Discord Developer Portal set the Interactions Endpoint URL to your Worker origin plus /api/interactions. Add your Worker origin plus /auth/callback under OAuth2 Redirects. Use HTTPS. The invite link is on the Discord page. Install the app in the test server.
+
+For command registration create a local .dev.vars file with just BOT_TOKEN= followed by the token on one line. This file is ignored by Git. Run the next command and remove the local token afterward. The script reads your public app settings from wrangler.host.json. Shell variables with matching names override these values.
+
+node --env-file=.dev.vars scripts/register.mjs
+
+Commands include /profile, /link, /unlink, /item, /drops, /relic, /wiki, /updates, /rotations and optionally /market. Career is the default when playtime is available. /link creates a private shortcut for the invoking user in the current server. It does not prove ownership. /profile shares results with the channel.
+
+6. Acceptance checks
+
+Open Discord > Manage servers and authorize access. Choose a server where you have Manage Server. Select a text channel, preview a test, then use Test first enabled channel. That button posts a real message. Save settings to enable ongoing alerts. Feeds start off. Confirm that the selected channel receives the next matching event, check delivery history, then check again for duplicates. Failed posts are recorded for review.
+
+For a two-server trial install the app in both servers, remove TEST_GUILD from the Worker vars and redeploy. Keep app installation private while testing. Run registration separately with each server ID in the TEST_GUILD shell variable. Test distinct channels and colors and confirm a non-admin cannot save settings. When ready, omit TEST_GUILD from both configuration and shell and register globally. Remove obsolete test guild commands and disabled Market commands using the Discord API. The registration script only creates or updates selected commands.
+
+Use the player guide for profile troubleshooting. Test actual EE.log selection on Windows. Never send the game log to Discord. Profile name lookup availability depends on WFCD. For account data removal, use /unlink before leaving a server or contact the operator. Back up D1 before manual database maintenance.
 
 Sources and artwork
 

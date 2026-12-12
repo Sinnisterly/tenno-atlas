@@ -1,5 +1,5 @@
-import { advanceCycles } from './cycles'
-import { findItems, playerCards } from '../src/shared'
+import { advanceCycles } from './cycles.ts'
+import { findItems, playerCards } from '../src/shared.ts'
 export async function catalog(env, file = 'index') {
   return (
     await env.ASSETS.fetch('https://assets.local/data/' + file + '.json')
@@ -59,6 +59,17 @@ export async function remote(url, ttl = 60, headers = {}) {
 async function json(url, ttl = 60) {
   return (await remote(url, ttl)).json<any>()
 }
+let marketItems: { expires: number; items: any[] }
+async function tradeIndex() {
+  if (marketItems?.expires > Date.now()) return marketItems.items
+  const items = (await json(market + '/items', 86400)).data.map((x) => [
+    x.i18n.en.name,
+    x.slug,
+    x.maxRank,
+  ])
+  marketItems = { expires: Date.now() + 3600000, items }
+  return items
+}
 export async function lookup(path, q, env) {
   const name = q.get('q')?.trim().slice(0, 110) || ''
   if (path === 'world') return advanceCycles(await json(status + '/pc', 40))
@@ -81,11 +92,7 @@ export async function lookup(path, q, env) {
   if (path === 'market' || path === 'trades') {
     if (env.MARKET_ENABLED !== 'true')
       throw Error('Market lookups are disabled on this deployment.')
-    const items = (await json(market + '/items', 86400)).data.map((x) => [
-      x.i18n.en.name,
-      x.slug,
-      x.maxRank,
-    ])
+    const items = await tradeIndex()
     if (path === 'trades') return items
     const item = items.find((x) => x[0].toLowerCase() === name.toLowerCase())
     if (!item) throw Error('Choose a listed item or set from Market search.')
@@ -110,7 +117,7 @@ export async function lookup(path, q, env) {
       .slice(0, 3)
     return { orders, slug: item[1], checked: r.headers.get('x-checked'), side }
   }
-  const index = await catalog(env)
+  const index = await catalog(env, path === 'profile' ? 'gear' : 'index')
   if (path === 'profile') {
     if (/^[a-f\d]{24}$/i.test(name)) {
       const payload = await json(

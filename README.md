@@ -1,55 +1,19 @@
 # Tenno Atlas
 
-A standalone Warframe reference site with optional Discord commands and channel alerts. The website works without Discord sign-in or a configured server.
+A Warframe reference site with optional Discord commands and alerts. Search gear, drops, relics, and wiki articles, check world cycles and PC updates, or export a player card. Market quotes are optional.
 
 ## Run locally
 
-Use Node.js 24 or later. Run `npm ci`, then `npm run worker`. Open [Tenno Atlas](http://localhost:8787/) when Wrangler starts. For frontend development, keep the Worker running and start `npm run dev` in another terminal.
+Use Node.js 24 or later. Run `npm ci`, `npm test`, then `npm run worker`. Open [the local site](http://localhost:8787/). For live UI edits keep Wrangler running and run `npm run dev` in a second terminal.
 
-Run `npm test` for the logic checks and `npm run build` to refresh the item catalog, check TypeScript, and build the site. See the [setup guide](public/setup.txt) for GitHub Pages, optional Discord setup, and artwork sources.
+## Host your own copy
 
-The site uses a local WFCD item index. Live lookups need internet access. A timer marked with ≈ uses the last known cycle boundary. Profile availability depends on the public API. Use the loadout editor if the service cannot find a player.
+Follow the [installation guide](public/setup.txt). Run `npm run configure` to prepare a local Cloudflare configuration and `npm run host:check` for a dry run. The site can run on Workers Free alone or on GitHub Pages with a Worker for the API. The manual Pages workflow expects the public repository variable `VITE_API_URL`. Each operator can connect an independent Discord application and D1 database. Website-only installations skip both.
 
-For a PC profile, enter your 24-character Warframe account ID in Profiles. Username searches through WFCD can fail even for an active account.
+The browser renders PNGs. On the free configuration Discord posts Components V2 summaries with card links. Use the [player guide](public/player-guide.txt) for PC profile setup and the [privacy notice](public/privacy.txt) for storage and sharing details.
 
-On Windows, sign in to Warframe and load into your Orbiter. Press Windows + R, enter `%LOCALAPPDATA%\Warframe\EE.log`, and open the file in Notepad. Search for `Logged in` followed by your player name. If present, copy only the 24-character ID in parentheses. Keep the log private.
+## Verification
 
-Choose **Current loadout** or **Most used** to preview a card, then select **Download PNG**.
+Run `npm run build` to generate the static catalog and compile the app. With a local Worker on port 8787, build with `VITE_API_URL` set to `http://127.0.0.1:8787` and run `npm run smoke` to test under a repository subpath. To check the public deployment set `SITE_URL` to its address instead. Chrome must be installed.
 
-## First release
-
-| Tool | What it does |
-| --- | --- |
-| Item, drop, and relic lookup | Find item variants, farming locations, drop chances, rotation details, relic rewards by refinement, and Ducat values where available. |
-| Market | Show up to three online platinum offers. Default to the lowest sell offers and let players switch to buy offers or filter by platform, crossplay, and rank where supported. |
-| Wiki | Find relevant articles or open the query in the Warframe Wiki's search. |
-| Live rotations and patch notes | Show Baro, Fissures, open-world cycles, Nightwave, Archon Hunt, Sortie, and Steel Path Honors. Link PC updates and hotfixes to the official notes. |
-| Profiles and loadout cards | Show available public stats. Let anyone preview, download, and share a loadout card without signing in. |
-| Discord | Offer the same lookups as slash commands and send optional webhook alerts for Baro's arrival, new PC patches and hotfixes, and the weekly Nightwave and Archon Hunt recap. |
-
-Use [WarframeStat.us](https://docs.warframestat.us/), [WFCD item data](https://github.com/WFCD/warframe-items), [WFCD drop data](https://github.com/WFCD/warframe-drop-data), and the [official patch notes](https://www.warframe.com/en/patch-notes). Use [Warframe.market v2](https://docs.warframe.market/docs/api/orders/) for prices and review [WFCD's query library](https://github.com/WFCD/warframe-nexus-query) as a reference. Follow the Market API rules and contact Market staff before making the integration public.
-
-## Website and cards
-
-Put search first and group Drops, Market, and Wiki on shareable item pages. Use graphite, warm white, and muted gold with Barlow Semi Condensed headings and Source Sans 3 controls and tables. Use item artwork where it helps identify a result.
-
-Create one original landscape profile card template for the website, PNG exports, and Discord Components V2. Place the Warframe portrait on the left, player name and Mastery Rank at the top right, and the weapon slots below. Use original backgrounds and accents drawn from the featured Warframe's palette.
-
-Verify public profile response fields before showing Mastery Rank, most-used equipment, or the latest equipped slots. Label the source of the gear and show when a current loadout was checked. Offer a player-selected loadout editor whenever equipped gear is unavailable. A shared card link preserves the displayed snapshot when the public profile refreshes.
-
-## Deployment
-
-- Host the public site on GitHub Pages and use a TypeScript Cloudflare Worker for lookups and card rendering.
-- Support a website-only deployment without Discord credentials, a server ID, or webhooks.
-- Offer a shared Add to Discord flow and a self-hosted option using the same code. Keep credentials in Worker secrets.
-- Store Discord settings and delivery history by server in D1. Let admins set channels, alert toggles, card density, accent color, and artwork. Provide previews and a test post.
-- Start alerts off. Check for changes every five minutes, skip existing patch notes on setup, wait for fresh weekly rotation data, and deduplicate by server and event.
-
-## Build order
-
-1. Design and review the search page, results, profile card, and Discord settings with real Warframe examples.
-2. Build an item lookup from search through Drops, Market, and Wiki. Add the other lookups and card sharing. Test the website with Discord disabled.
-3. Add Discord commands, the admin dashboard, and alerts. Review rendered messages on desktop and mobile. Test both install paths and verify alert and settings isolation in two servers.
-4. After launch, prioritize Fissure reward comparisons with platinum and Ducat values, then Synthesis targets and fishing.
-
-Use short, plain American English in the UI, Discord messages, documentation, and code comments. Leave out em dashes.
+The suite uses simulated Discord traffic. Finish the real two-server and webhook checks in the installation guide before enabling public installs.

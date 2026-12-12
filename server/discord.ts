@@ -1,6 +1,6 @@
-import { events } from './events'
-import { catalog, lookup } from './data'
-import { wiki, cardQuery, findItems } from '../src/shared'
+import { events } from './events.ts'
+import { catalog, lookup } from './data.ts'
+import { wiki, cardQuery, findItems } from '../src/shared.ts'
 const discordAPI = 'https://discord.com/api/v10'
 const feeds = ['baro', 'updates', 'weekly']
 const json = Response.json.bind(Response)
@@ -39,11 +39,43 @@ function message(title, text, url, config: any = {}, image = '') {
     ],
   }
 }
+function profileSummary(card) {
+  const lines = [card.mode]
+  if (card.mode === 'Career') {
+    const [seconds, missions, ciphers, melee] = card.totals
+    lines.push(
+      Math.floor(seconds / 3600) +
+        'h ' +
+        (Math.floor(seconds / 60) % 60) +
+        'm played',
+    )
+    if (missions != null) lines.push(missions + ' missions completed')
+    if (ciphers != null) lines.push(ciphers + ' ciphers solved')
+    if (melee != null) lines.push(melee + ' melee kills')
+  }
+  lines.push(card.gear.filter(Boolean).join(' · '))
+  if (card.mode === 'Fashion') lines.push(card.cosmetics.join(' · '))
+  return lines.join('\n')
+}
 async function command(payload, env, origin) {
   const key = payload.data.name
   const options = new URLSearchParams(
     payload.data.options?.map((x) => [x.name, String(x.value)]),
   )
+  if (key === 'profile' && !options.get('username')) {
+    const row = await env.DB.prepare(
+      'SELECT player FROM profiles WHERE guild=? AND member=?',
+    )
+      .bind(payload.guild_id, payload.member.user.id)
+      .first()
+    if (!row)
+      return message(
+        'Choose a player',
+        'Enter a PC account ID or use /link to save one.',
+        env.SITE_URL + '#profile',
+      )
+    options.set('username', row.player)
+  }
   const name =
     options.get('item') || options.get('username') || options.get('query') || ''
   options.set('q', name)
@@ -58,17 +90,18 @@ async function command(payload, env, origin) {
     return message('Warframe Wiki', 'Search for ' + name, wiki(name), config)
   const data = await lookup(key === 'rotations' ? 'world' : key, options, env)
   if (key === 'profile') {
-    const c =
-      options.has('view') ? data.cards.find((c) => c.mode === options.get('view')) : data.cards[0]
+    const c = options.has('view')
+      ? data.cards.find((c) => c.mode === options.get('view'))
+      : data.cards[0]
     return message(
       data.name,
       (data.rank != null ? 'MR ' + data.rank + '\n' : '') +
-        (c
-          ? c.mode + '\n' + c.gear.filter(Boolean).join(' · ')
-          : 'This profile view is unavailable.'),
-      c ? env.SITE_URL + '#profile?' + cardQuery(c) : url,
+        (c ? profileSummary(c) : 'This profile view is unavailable.'),
+      c ? env.SITE_URL + '#profile?' + cardQuery(c) : env.SITE_URL + '#profile',
       config,
-      c ? origin + '/api/card?' + cardQuery(c) : '',
+      c && env.SELF_HOSTED_PNG === 'true'
+        ? origin + '/api/card?' + cardQuery(c)
+        : '',
     )
   }
   if (key === 'market')
@@ -154,6 +187,7 @@ async function interaction(req, env, ctx) {
   if (
     !/^[a-f0-9]{128}$/i.test(sig) ||
     !stamp ||
+    !/^\d+$/.test(stamp) ||
     Math.abs(Date.now() / 1000 - Number(stamp)) > 300
   )
     return new Response('Unauthorized', { status: 401 })
@@ -175,11 +209,32 @@ async function interaction(req, env, ctx) {
     return new Response('Unauthorized', { status: 401 })
   const p = JSON.parse(body)
   if (p.type === 1) return json({ type: 1 })
+  if (p.application_id && p.application_id !== env.DISCORD_ID)
+    return new Response('Wrong application', { status: 401 })
   if (!p.guild_id || !approved(p.guild_id, env))
     return json({
       type: 4,
       data: { flags: 64, content: 'This server is outside the trial.' },
     })
+  if (p.type === 2 && ['link', 'unlink'].includes(p.data.name)) {
+    const member = p.member.user.id
+    const reply = (content) => json({ type: 4, data: { flags: 64, content } })
+    if (p.data.name === 'unlink') {
+      await env.DB.prepare('DELETE FROM profiles WHERE guild=? AND member=?')
+        .bind(p.guild_id, member)
+        .run()
+      return reply('Removed your saved profile for this server.')
+    }
+    const player = p.data.options?.find((x) => x.name === 'account')?.value
+    if (!/^[a-f0-9]{24}$/i.test(player))
+      return reply('Enter a 24-character PC account ID.')
+    await env.DB.prepare('INSERT OR REPLACE INTO profiles VALUES(?,?,?)')
+      .bind(p.guild_id, member, player)
+      .run()
+    return reply(
+      'Saved a profile shortcut for this server. Use /profile to share it or /unlink to remove it.',
+    )
+  }
   if (p.type === 4) {
     const focus = p.data.options.find((x) => x.focused)
     const list =
@@ -220,7 +275,10 @@ async function interaction(req, env, ctx) {
             body: JSON.stringify(data),
           },
         ),
-      ),
+      )
+      .then((response) => {
+        if (!response.ok) console.error('Discord reply failed', response.status)
+      }),
   )
   return json({ type: 5 })
 }
@@ -351,7 +409,7 @@ export async function discord(req, env, ctx) {
       .all()
     return json({ channels, config: old, history: history.results })
   }
-  if (req.headers.get('Origin') !== origin)
+  if (req.method !== 'POST' || req.headers.get('Origin') !== origin)
     return new Response('Forbidden', { status: 403 })
   const input = await req.json()
   if (!/^#[0-9a-f]{6}$/i.test(input.color))
@@ -399,6 +457,9 @@ export async function scheduled(controller, env) {
   if (!env.DISCORD_ID || !env.DB) return
   const now = Date.now()
   await env.DB.prepare('DELETE FROM sessions WHERE expires<=?').bind(now).run()
+  await env.DB.prepare('DELETE FROM deliveries WHERE sent<?')
+    .bind(now - 90 * 86400000)
+    .run()
   const all = await env.DB.prepare('SELECT * FROM settings').all()
   if (!all.results.length) return
   const [world, notes] = await Promise.all(

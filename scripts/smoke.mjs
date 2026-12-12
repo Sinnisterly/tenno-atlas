@@ -1,0 +1,171 @@
+import { chromium } from 'playwright-core'
+import { preview } from 'vite'
+import assert from 'node:assert/strict'
+const server = process.env.SITE_URL
+  ? null
+  : await preview({
+      base: '/tenno-atlas/',
+      preview: { host: '127.0.0.1', port: 4179, strictPort: true },
+    })
+const url = (
+  process.env.SITE_URL || 'http://127.0.0.1:4179/tenno-atlas/'
+).replace(/\/?$/, '/')
+const browser = await chromium.launch({
+  channel: process.env.CHROME_CHANNEL || 'chrome',
+})
+const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+page.setDefaultTimeout(18000)
+const failures = []
+const artwork = new Set()
+page.on('response', (r) => {
+  if (r.ok() && new URL(r.url()).pathname === '/api/art')
+    artwork.add(new URL(r.url()).searchParams.get('file'))
+  if (
+    r.ok() &&
+    /^(cdn.warframestat.us|wiki.warframe.com)$/.test(new URL(r.url()).hostname)
+  )
+    artwork.add(new URL(r.url()).hostname)
+})
+page.on('pageerror', (error) => failures.push(error.message))
+page.on('response', (r) => {
+  if (r.status() >= 400)
+    console.log('HTTP', r.status(), new URL(r.url()).pathname)
+})
+async function check(label, task) {
+  try {
+    await task()
+    console.log('PASS', label)
+  } catch (e) {
+    failures.push(label)
+    console.log('FAIL', label, e.message.split('\n')[0].slice(0, 80))
+  }
+}
+async function visit(hash, selector) {
+  await page.goto(url + hash)
+  await page.locator(selector).first().waitFor()
+  assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
+}
+async function checkCard() {
+  await page.waitForFunction(
+    () => document.querySelector('.card')?.naturalWidth === 1200,
+  )
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    page.click('#download'),
+  ])
+  assert.equal(await file.failure(), null)
+  const bytes = await (
+    await import('node:fs/promises')
+  ).readFile(await file.path())
+  assert.ok(bytes.length > 160000, 'Check the downloaded portrait')
+  if (process.env.CARD_CHECK_DIR)
+    await file.saveAs(
+      process.env.CARD_CHECK_DIR +
+        '/' +
+        (await page
+          .locator('.profile-tab[aria-current]')
+          .textContent({ timeout: 150 })
+          .catch(() => 'manual')) +
+        '.png',
+    )
+}
+try {
+  await check('World cycles', () => visit('', '.cycle'))
+  await check('Player guide and privacy notice', async () => {
+    for (const file of ['player-guide.txt', 'privacy.txt']) {
+      const r = await page.request.get(new URL(file, url).href)
+      assert.ok(r.ok() && (await r.text()).includes('EE.log'))
+    }
+  })
+  await check('Rotations', () => visit('#rotations', '#world .cycle'))
+  await check('Item and wiki link', async () => {
+    await visit('#items?q=Wisp%20Prime', '.detail')
+    assert.match(
+      await page
+        .locator('.detail a[href*="wiki.warframe.com"]')
+        .getAttribute('href'),
+      /Wisp/,
+    )
+  })
+  await check('Drops', () =>
+    visit('#items?q=Wisp%20Prime%20Blueprint', '#results .row'),
+  )
+  await check('Relics', () =>
+    visit('#relic?q=Axi%20A1%20Intact', '#results .row'),
+  )
+  await check('Patch notes', () => visit('#updates', '#results .row'))
+  await check('Discord setup', () => visit('#discord', 'a[href="./setup.txt"]'))
+  if (await page.locator('header a[href="#market"]').count()) {
+    await check('Market offers', async () => {
+      await visit('#market?q=Loki%20Prime%20Set', '#filters')
+      assert.ok(
+        await page.locator('#results a[href*="warframe.market/items"]').count(),
+      )
+    })
+  } else console.log('SKIP Market disabled')
+  await check('Local log reader', async () => {
+    await visit('#profile', '#editor')
+    await page.locator('#login-file').setInputFiles({
+      name: 'EE.log',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('Logged in Demo (' + 'a'.repeat(24) + ')'),
+    })
+    await page.waitForFunction(
+      () => document.querySelector('#search input').value.length === 24,
+    )
+  })
+  await check('Manual PNG and snapshot reload', async () => {
+    await page.fill('#editor [name=name]', 'Pilot')
+    await page.fill('[name=rank]', '12')
+    await page.fill('[name=Warframes]', 'Volt')
+    await page.click('#editor button')
+    await checkCard()
+    assert.ok(
+      artwork.has('Volt.png') && artwork.has('wiki.warframe.com'),
+      'Missing portrait or rank artwork',
+    )
+    await page.reload()
+    await checkCard()
+  })
+  const id = process.env.TEST_PLAYER_ID
+  if (id) {
+    await check('PC profile, four views and local storage', async () => {
+      await visit('#profile?q=' + id, '#remember')
+      await checkCard()
+      await page.click('#remember')
+      await page.waitForSelector('#forget')
+      for (const view of [
+        'Career',
+        'Current loadout',
+        'Fashion',
+        'Most used',
+      ]) {
+        await page.getByRole('link', { name: view, exact: true }).click()
+        await page.waitForFunction(
+          (v) =>
+            document.querySelector('.profile-tab[aria-current]')
+              ?.textContent === v,
+          view,
+        )
+        const before = performance.now()
+        await checkCard()
+        console.log(
+          view,
+          Math.round(performance.now() - before),
+          'ms including artwork and download',
+        )
+      }
+      await page.click('#forget')
+      await page.waitForFunction(
+        () => !localStorage.getItem('tenno-atlas:profile:' + location.pathname),
+      )
+    })
+  }
+} finally {
+  await browser.close()
+  await server?.close()
+}
+if (failures.length) {
+  console.error(failures)
+  process.exitCode = 1
+}
