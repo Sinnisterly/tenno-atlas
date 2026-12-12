@@ -1,6 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { findItems, profileCards } from '../src/shared.ts'
+import { findItems, findLogin, profileCards } from '../src/shared.ts'
+test('Only use the latest explicit Warframe login', () => {
+  const id = 'a'.repeat(24)
+  assert.equal(findLogin('Squad member (' + id + ')'), undefined)
+  assert.equal(findLogin('Logged in Player (short)'), undefined)
+  assert.deepEqual(findLogin('Logged in First (' + 'b'.repeat(24) + ')\r\nSys [Info]: Logged in Second (' + id + ')'), { name: 'Second', id })
+})
 import { advanceCycles } from '../server/cycles.ts'
 import { events } from '../server/events.ts'
 

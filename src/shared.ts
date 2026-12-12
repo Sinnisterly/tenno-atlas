@@ -1,4 +1,12 @@
 export const slots = ['Warframes', 'Primary', 'Secondary', 'Melee']
+export function findLogin(text: string) {
+  const records = text.matchAll(/\bLogged in[ \t]+([^\r\n(]{1,64}?)\s*\(([a-f\d]{24})\)/gi)
+  let last: { name: string; id: string } | undefined
+  for (const match of records) {
+    last = { name: match[1].trim(), id: match[2] }
+  }
+  return last
+}
 export const cycles = [
   ['cetusCycle', 'Plains of Eidolon', 'Plains_of_Eidolon.png'],
   ['vallisCycle', 'Orb Vallis', 'Orb_Vallis.png'],

@@ -27,6 +27,7 @@ import {
   cycles,
   escape as e,
   findItems,
+  findLogin,
   slots,
   wiki,
   cardQuery,
@@ -436,6 +437,13 @@ async function profiles() {
   }
   return (
     result +
+    `<details class="login-help">
+      <summary>Find my account ID on Windows</summary>
+      <p>Sign in to Warframe and load into your Orbiter. Choose the file below by pasting <code>%LOCALAPPDATA%\\Warframe\\EE.log</code> into the file picker.</p>
+      <p>Your browser checks the latest login locally. Only the account ID is sent when you search.</p>
+      <input id="login-file" type="file" accept=".log" aria-label="Choose Warframe EE.log">
+      <p id="login-status" role="status"></p>
+    </details>` +
     section('user-round', 'Build a loadout card') +
     `<form id="editor" class="panel editor"><label>Player name<input name="name" maxlength="36" required value="${e(/^[a-f\d]{24}$/i.test(query) ? '' : query)}"></label><label>Mastery Rank<input type="number" name="rank" min="0" max="99" placeholder="Optional"></label>
  ${slots
@@ -534,6 +542,34 @@ async function route() {
     if (id !== version) return
     host.innerHTML = content
     icons()
+    const fileInput = $('#login-file') as HTMLInputElement
+    if (fileInput) fileInput.onchange = async () => {
+      const file = fileInput.files?.[0]
+      if (!file) return
+      const status = $('#login-status')
+      const search = $('#search input') as HTMLInputElement
+      search.value = ''
+      status.textContent = 'Checking for a login...'
+      try {
+        if (file.name.toLowerCase() !== 'ee.log') {
+          status.textContent = 'Choose the EE.log file from your Warframe folder.'
+          return
+        }
+        const login = findLogin(await file.text())
+        if (fileInput.files?.[0] !== file) return
+        if (!login) {
+          status.textContent = 'No login found. Sign in to Warframe and choose EE.log again.'
+          return
+        }
+        search.value = login.id
+        status.textContent = 'Found ' + login.name + '. Press Enter in the search box to look up this profile.'
+        search.focus()
+      } catch {
+        status.textContent = 'Could not read EE.log. Choose the file again or enter your account ID.'
+      } finally {
+        if (fileInput.files?.[0] === file) fileInput.value = ''
+      }
+    }
     if ($('#filters'))
       $('#filters').onsubmit = (ev) => {
         ev.preventDefault()

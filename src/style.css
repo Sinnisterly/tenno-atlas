@@ -709,3 +709,14 @@ footer.wrap {
     gap: 4px;
   }
 }
+.login-help {
+  margin: 20px 0;
+  overflow-wrap: anywhere;
+}
+.login-help summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.login-help input {
+  max-width: 100%;
+}
