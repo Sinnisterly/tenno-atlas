@@ -108,10 +108,9 @@ function swatches(colors, x, y, width) {
     )
     .join('')
 }
-function career(card, portrait, badge) {
+function career(card, portrait, badge, weapons, accent, base) {
   const totals = card.totals || []
-  const ink = '#1b202b'
-  const bronze = '#79542e'
+  const ink = '#f8eee4'
   const gold = '#f1cb89'
   const fields = [
     'Missions completed',
@@ -127,30 +126,29 @@ function career(card, portrait, badge) {
       const y = 319 + Math.floor(i / 3) * 100
       return (
         type(x, y, 47, count(totals[i + 1]), ink) +
-        type(x, y + 30, 23, field, '#544e48')
+        type(x, y + 30, 23, field, '#d8c8c2')
       )
     })
     .join('')
   const equipment = card.gear
     .map((name, i) => {
-      const x = 46 + i * 285
+      const x = i === 0 ? 46 : 246 + (i - 1) * 315
       return (
         type(
           x,
           566,
-          Math.min(36, 425 / (name?.length || 1)),
+          Math.min(36, 325 / (name?.length || 1)),
           name || 'Unknown',
-        ) + type(x, 602, 25, duration(card.times?.[i]), gold)
+        ) + type(x, 602, 25, duration(card.times?.[i]), accent)
       )
     })
     .join('')
   return `<defs>
-    <linearGradient id="paper" x2="1" y2=".7"><stop stop-color="#fffdf3"/><stop offset="1" stop-color="#e5d9c4"/></linearGradient>
     <linearGradient id="metal"><stop stop-color="#916734"/><stop offset=".48" stop-color="#ffe7a4"/><stop offset="1" stop-color="#ac7842"/></linearGradient>
     <clipPath id="hero"><path d="M768 0H1200V478H636Z"/></clipPath>
     </defs>
-    <rect width="1200" height="630" fill="#11151e"/>
-    <rect width="1200" height="478" fill="url(#paper)"/>
+    <rect width="1200" height="630" fill="${base}"/>
+    <rect width="1200" height="478" fill="url(#panel)"/>
     <g clip-path="url(#hero)">
       <rect x="630" width="620" height="505" fill="url(#aura)"/>
       <g fill="none" stroke="${gold}">
@@ -165,18 +163,19 @@ function career(card, portrait, badge) {
     </g>
     <path d="M755 0L623 478" stroke="#a27b46" fill="none"/>
     <path d="M768 0L636 478" stroke="url(#metal)" stroke-width="6"/>
-    <path d="M38 0H145V132L92 158 38 132Z" fill="${ink}"/>
+    <path d="M38 0H145V132L92 158 38 132Z" fill="${base}" stroke="#b39059" stroke-width="2"/>
     <g transform="translate(-896 -4) scale(.9)">${badge}</g>
-    ${type(172, 59, 24, 'CAREER', bronze, 5)}
+    ${type(172, 59, 24, 'CAREER', gold, 5)}
     ${type(169, 128, Math.min(74, 825 / card.name.length), card.name, ink)}
-    <path d="M46 251H667M46 366H640" stroke="#b9a78a" />
-    ${type(48, 220, 24, 'TIME PLAYED', bronze, 3)}
+    <path d="M46 251H667M46 366H640" stroke="${accent}" opacity=".34"/>
+    ${type(48, 220, 24, 'TIME PLAYED', gold, 3)}
     ${type(667, 226, 58, duration(totals[0]), ink, 0, 'end')}
     ${stats}
     <rect y="476" width="1200" height="4" fill="url(#metal)"/>
     ${type(46, 516, 21, 'MOST USED', gold, 4)}
-    <path d="M207 509H1155M309 542V602M594 542V602M879 542V602" stroke="#867557" opacity=".72"/>
-    ${equipment}`
+    <path d="M207 509H1155M222 539V606M537 539V606M852 539V606" stroke="#867557" opacity=".72"/>
+    ${equipment}
+    ${weapons.join('')}`
 }
 
 async function cosmeticTile(name, file, i, fashion) {
@@ -212,7 +211,7 @@ export async function render(card, index, cosmetics = []) {
   const slots = ['Warframes', 'Primary', 'Secondary', 'Melee']
   const [portrait, ...weapons] = await Promise.all(
     slots.map(async (slot, i) => {
-      if (i && (fashion || careerMode)) return ''
+      if (i && fashion) return ''
       const file = index.find(
         (x) =>
           x[1] === slot && x[0].toLowerCase() === card.gear[i]?.toLowerCase(),
@@ -231,13 +230,26 @@ export async function render(card, index, cosmetics = []) {
         SpiderWhip: 90,
       }
       const angle = rotations[file?.replace(/\.png$/, '')]
-      const size = angle ? (angle === 90 ? 118 : 166) : 124
+      const size = careerMode
+        ? angle && angle !== 90
+          ? 116
+          : 94
+        : angle
+          ? angle === 90
+            ? 118
+            : 166
+          : 124
       const image = await illustration(
         file && art(file),
         -size / 2,
         -size / 2,
         size,
       )
+      if (careerMode) {
+        const x = 453 + (i - 1) * 315
+        return `<ellipse cx="${x}" cy="571" rx="80" ry="51" fill="url(#shine)"/>
+          <g transform="translate(${x} ${angle === -47 ? 580 : 571}) rotate(${angle || 0})" filter="url(#detail)">${image}</g>`
+      }
       const center = 238 + (i - 1) * 128 + (i === 1 ? 12 : i === 2 ? 6 : 0)
       return `<g transform="translate(1040 ${center}) rotate(${angle || 0})">${image}</g>`
     }),
@@ -328,7 +340,7 @@ export async function render(card, index, cosmetics = []) {
       <clipPath id="left"><path d="M0 0H540L470 630H0Z"/></clipPath>
     </defs>`
   const body = careerMode
-    ? career(card, portrait, rankIcon)
+    ? career(card, portrait, rankIcon, weapons, accent, base)
     : `
     <rect width="1200" height="630" fill="url(#panel)"/>
     <g clip-path="url(#left)">
