@@ -1,0 +1,164 @@
+import { escape as e } from './shared'
+import { guides, reviewed, selectGuides } from './guides'
+const star =
+  '<svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="1.65" fill="none" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.6 15 9l7 .9-5 4.9 1.2 7L12 18.4l-6.2 3.4 1.2-7-5-4.9L9 9Z"/></svg>'
+export function directory(
+  host: HTMLElement,
+  params: URLSearchParams,
+  index: any[],
+  thumb: (name: string) => string,
+) {
+  const types = new Map<string, string>(
+    index.map(([item, group]) => [
+      item,
+      group === 'Sentinels' ? 'Companions' : group,
+    ]),
+  )
+  const key = 'tenno-atlas:guides:' + location.pathname
+  let saved = new Set<string>()
+  try {
+    const stored = JSON.parse(localStorage.getItem(key) || '[]')
+    if (Array.isArray(stored))
+      saved = new Set(
+        guides.filter((g) => stored.includes(g.url)).map((g) => g.url),
+      )
+  } catch {}
+  function select(name: string, title: string, options: string[][]) {
+    return (
+      '<select name="' +
+      name +
+      '" aria-label="' +
+      title +
+      '">' +
+      [['', title], ...options]
+        .map(
+          ([v, label]) =>
+            '<option value="' +
+            e(v) +
+            '" ' +
+            (params.get(name) === v ? 'selected' : '') +
+            '>' +
+            e(label) +
+            '</option>',
+        )
+        .join('') +
+      '</select>'
+    )
+  }
+  const values = (list: string[]) =>
+    [...new Set(list)].sort().map((x) => [x, x])
+  const gear = params.getAll('item')
+  host.innerHTML = `<form id="build-controls">
+ <div class="build-tools"><input type="search" name="q" aria-label="Search guides" placeholder="Search gear, creators, or playstyles" value="${e(params.get('q'))}" maxlength="100">
+ <button type="button" id="favorites">${star} Favorites <span></span></button></div>
+ <div class="build-filters">
+ ${select('type', 'All gear', values(guides.map((g) => types.get(g.item) || 'Other')))}
+ ${select('style', 'All playstyles', values(guides.map((g) => g.style)))}
+ ${select('max', 'Any Forma', [
+   ['0', 'No Forma'],
+   ['2', 'Up to 2 Forma'],
+   ['4', 'Up to 4 Forma'],
+   ['6', 'Up to 6 Forma'],
+ ])}
+ ${select('source', 'All sources', values(guides.map((g) => g.source)))}
+ </div>
+ ${gear.length ? '<div class="gear-scope">Gear · ' + gear.map(e).join(' · ') + '</div>' : ''}
+ <div class="build-range"><span aria-live="polite" id="count"></span><button type="button" id="clear">Reset</button><label>Sort by ${select(
+   'sort',
+   'Featured',
+   [
+     ['votes', 'Most votes'],
+     ['forma', 'Lowest Forma'],
+     ['name', 'Gear name'],
+     ['creator', 'Creator'],
+   ],
+ )}</label></div>
+ <div id="vote-note" hidden>Overframe votes as of ${reviewed}. Guides without a count appear last.</div></form><div id="save-status" role="status"></div><div id="guide-list"></div>
+ <p class="source-note">Guides open on the creator’s site. <span id="snapshot-date">Overframe votes are snapshots from ${reviewed}.</span> Favorites stay in this browser.</p>`
+  const form = host.querySelector('form')
+  const favorites = host.querySelector<HTMLButtonElement>('#favorites')
+  const results = host.querySelector<HTMLElement>('#guide-list')
+  function refresh() {
+    favorites.setAttribute('aria-pressed', String(params.has('saved')))
+    favorites.querySelector('span').textContent = String(saved.size)
+    form.querySelector<HTMLElement>('#clear').hidden = !params.toString()
+    form.querySelector<HTMLElement>('#vote-note').hidden =
+      params.get('sort') !== 'votes'
+    host.querySelector<HTMLElement>('#snapshot-date').hidden =
+      params.get('sort') === 'votes'
+    const list = selectGuides(params, types, saved)
+    host.querySelector('#count').textContent =
+      list.length + (list.length === 1 ? ' guide' : ' guides')
+    results.innerHTML =
+      list
+        .map((g) => {
+          const active = saved.has(g.url)
+          return `<article class="build-card">
+ <a class="guide-link" href="${e(g.url)}" target="_blank" rel="noopener noreferrer">
+ <div class="build-art">${thumb(g.item)}<small>${g.forma === null ? (g.source === 'YouTube' ? 'Video' : 'Loadout') : g.forma + ' Forma'}</small></div>
+ <div class="build-caption"><h2>${e(g.item)}</h2><div>${e(g.title)}</div><small>${e(g.creator)} · ${e(g.style)}</small></div>
+ <div class="byline"><span>${e(g.source)} ↗</span>${g.votes != null ? '<small>' + g.votes.toLocaleString('en-US') + ' votes</small>' : ''}</div></a>
+ <button class="save" type="button" aria-pressed="${active}" title="${active ? 'Remove from favorites' : 'Save to favorites'}" aria-label="Favorite ${e(g.item)} by ${e(g.creator)}">${star}</button>
+ </article>`
+        })
+        .join('') ||
+      '<div class="no-guides"><h2>' +
+        (params.has('saved') && !saved.size
+          ? 'No favorites yet'
+          : 'No matching guides') +
+        '</h2><p>' +
+        (params.has('saved') && !saved.size
+          ? 'Use the star on a guide to save it here.'
+          : 'Try a different search or clear your filters.') +
+        '</p><a class="gold" href="#builds">Browse all guides</a></div>'
+    results
+      .querySelectorAll<HTMLButtonElement>('.save')
+      .forEach((button, i) => {
+        button.onclick = () => {
+          const id = list[i].url
+          if (saved.has(id)) saved.delete(id)
+          else saved.add(id)
+          try {
+            localStorage.setItem(key, JSON.stringify([...saved]))
+          } catch {
+            host.querySelector('#save-status').textContent =
+              'Browser storage is unavailable. Favorites will reset when you leave this page.'
+          }
+          const keyboard = button.matches(':focus-visible')
+          refresh()
+          if (keyboard)
+            (
+              results.querySelectorAll<HTMLButtonElement>('.save')[
+                Math.min(i, results.children.length - 1)
+              ] || favorites
+            ).focus({ preventScroll: true })
+        }
+      })
+  }
+  function update() {
+    const qs = params.toString()
+    history.replaceState(null, '', '#builds' + (qs ? '?' + qs : ''))
+    refresh()
+  }
+  form.onsubmit = (ev) => ev.preventDefault()
+  form.oninput = (ev) => {
+    const el = ev.target as HTMLInputElement
+    if (el.value) params.set(el.name, el.value)
+    else params.delete(el.name)
+    update()
+  }
+  favorites.onclick = () => {
+    if (params.has('saved')) params.delete('saved')
+    else params.set('saved', '1')
+    update()
+  }
+  host.querySelector<HTMLButtonElement>('#clear').onclick = () => {
+    form
+      .querySelectorAll('select,input')
+      .forEach((el: HTMLInputElement) => (el.value = ''))
+    params = new URLSearchParams()
+    host.querySelector('.gear-scope')?.remove()
+    update()
+  }
+  refresh()
+}

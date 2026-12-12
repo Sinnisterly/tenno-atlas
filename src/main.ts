@@ -3,6 +3,9 @@ import '@fontsource/barlow-semi-condensed/latin-700.css'
 import '@fontsource/source-sans-3/latin-400.css'
 import '@fontsource/source-sans-3/latin-600.css'
 import './style.css'
+import './directory.css'
+import { directory } from './builds'
+import { matchGear } from './guides'
 import { guide, wikiTitles } from './guide'
 import {
   Search,
@@ -168,6 +171,7 @@ let params = new URLSearchParams()
 const pages = {
   home: 'Overview',
   items: 'Items',
+  builds: 'Builds',
   relic: 'Relics',
   rotations: 'Rotations',
   wiki: 'Wiki',
@@ -389,7 +393,7 @@ setInterval(() => {
 }, 60000)
 function itemLinks(rows) {
   return (
-    '<div class="panel">' +
+    '<div class="gear-grid">' +
     rows
       .map(
         ([name, type]) =>
@@ -508,7 +512,7 @@ async function items() {
       Number(record.bpCost).toLocaleString('en-US') +
       ' credits</b>.</div></div>'
     : ''
-  return `<div class="panel detail">${image ? '<img src="' + art(image) + '" alt="">' : icon('layers')}<div><small>${category}${ducats ? ' · ' + ducats + ' Ducats' : ''}</small><h2>${e(name)}</h2><p>${e(info || '')}</p><div class="facts">${e(facts.join(' · '))}</div><div class="actions"><a href="${wiki(subject)}">Wiki ↗</a>${parent ? '<a href="' + link('items', parent) + '">' + e(parent) + '</a>' : ''}<a hidden data-trade="${e(market)}" href="${link('market', market)}">Market</a></div></div></div>
+  return `<div class="panel detail">${image ? '<img src="' + art(image) + '" alt="">' : icon('layers')}<div><small>${category}${ducats ? ' · ' + ducats + ' Ducats' : ''}</small><h2>${e(name)}</h2><p>${e(info || '')}</p><div class="facts">${e(facts.join(' · '))}</div><div class="actions"><a href="${wiki(subject)}">Wiki ↗</a>${parent ? '<a href="' + link('items', parent) + '">' + e(parent) + '</a>' : ''}${matchGear([subject]) ? '<a href="' + e(matchGear([subject])) + '">Builds</a>' : ''}<a hidden data-trade="${e(market)}" href="${link('market', market)}">Market</a></div></div></div>
  ${purchase}${official(record)}<div id="guide" data-title="${e(subject)}"></div>
  ${parts.length ? section('layers', 'Components') + itemLinks(parts.map((n, i) => [n, record.sources?.[i] || 'Details'])) : ''}
  ${rewards.length ? section('layers', 'Relic rewards') + '<div class="actions levels">' + refinements.map((r) => '<a ' + (name.endsWith(' ' + r) ? 'aria-current="page" ' : '') + 'href="' + link('relic', root + ' ' + r) + '">' + r + '</a>').join('') + '</div>' + itemLinks(rewards.map(([n, ch]) => [n, ch + '%'])) : ''}
@@ -570,7 +574,7 @@ async function market() {
       $('#search input').oninput()
   }
   const choices = (rows) =>
-    '<div class="panel">' +
+    '<div class="gear-grid">' +
     rows
       .map(
         ([name, , , price]) =>
@@ -700,6 +704,7 @@ async function market() {
 }
 function cardView(card) {
   const q = cardQuery(card)
+  const builds = matchGear(card.gear)
   const photo =
     card.mode === 'Fashion'
       ? `<details class="login-help"><summary>Use a screenshot for this PNG</summary>
@@ -707,7 +712,7 @@ function cardView(card) {
     <input type="file" id="photo" aria-label="Warframe screenshot" accept="image/png,image/jpeg,image/webp">
     <button id="restore">Restore artwork</button><p role="status" id="photo-status"></p></details>`
       : ''
-  return `<img crossorigin="anonymous" class="card" data-snapshot="${e(q)}" hidden alt="${e([card.name, card.mode, ...card.gear].filter(Boolean).join(', '))}"><p id="rendering" role="status">Drawing card...</p><div class="actions"><button id="download" disabled>Download PNG</button><button id="copy">Copy card link</button></div>${photo}`
+  return `<img crossorigin="anonymous" class="card" data-snapshot="${e(q)}" hidden alt="${e([card.name, card.mode, ...card.gear].filter(Boolean).join(', '))}"><p id="rendering" role="status">Drawing card...</p><div class="actions"><button id="download" disabled>Download PNG</button><button id="copy">Copy card link</button>${builds ? '<a href="' + e(builds) + '">Find builds</a>' : ''}</div>${photo}`
 }
 function wirePhoto() {
   const input = $('#photo') as HTMLInputElement
@@ -944,6 +949,7 @@ async function route() {
   const host = $('#results')
   try {
     let content = ''
+    if (page === 'builds') return directory(host, params, index, thumb)
     if (page === 'rotations') {
       host.id = 'world'
       return world()

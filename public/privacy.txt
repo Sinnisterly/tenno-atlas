@@ -1,5 +1,7 @@
 Tenno Atlas privacy
 
+Build favorites are saved in this browser. Opening a community guide takes you to the original site. Build links from profile cards include only matching gear names.
+
 Wiki search sends suggestions to the Warframe Wiki as you type. Wiki and item pages also request article excerpts and images. Profile searches do not use wiki autocomplete.
 
 The browser reads EE.log on your device and extracts the latest matching login. Your screenshot stays in the browser. The account ID or search term is sent to this installation's API when you search. The API requests Warframe or WFCD data. Profile responses can be cached for five minutes. Search terms can appear in browser history and hosting logs.

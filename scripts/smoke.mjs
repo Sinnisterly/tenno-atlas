@@ -71,6 +71,41 @@ async function checkCard() {
     )
 }
 try {
+  await check('Build filters, favorites, sorting and favicon', async () => {
+    await visit('#builds', '.build-card')
+    const href = await page.locator('link[rel="icon"]').getAttribute('href')
+    const icon = await page.request.get(new URL(href, url).href)
+    assert.ok(icon.ok() && icon.headers()['content-type'].includes('image/svg'))
+    await page.fill('#build-controls [name=q]', 'Uriel')
+    await page.selectOption('#build-controls [name=style]', 'Hybrid')
+    assert.equal(await page.locator('.build-card').count(), 1)
+    assert.match(
+      await page.locator('.guide-link').first().getAttribute('href'),
+      /935570/,
+    )
+    await page.click('.build-card .save')
+    await page.click('#favorites')
+    await page.reload()
+    await page.waitForSelector('.build-card .save[aria-pressed=true]')
+    assert.equal(await page.locator('.build-card').count(), 1)
+    await page.click('.save')
+    await page.waitForSelector('.no-guides')
+    await page.click('#clear')
+    await page.selectOption('[name=sort]', 'forma')
+    assert.equal(
+      await page.locator('.build-art small').first().innerText(),
+      '0 Forma',
+    )
+  })
+  await check('Item to guides', async () => {
+    await visit('#items?q=Uriel', '.detail')
+    await page.locator('.detail a[href^="#builds"]').click()
+    await page.waitForSelector('.build-card')
+    assert.deepEqual(
+      [...new Set(await page.locator('.build-card h2').allTextContents())],
+      ['Uriel'],
+    )
+  })
   await check('World cycles', () => visit('', '.cycle'))
   await check('Latest equipment', async () => {
     await page.locator('.fresh-list a').first().waitFor()
@@ -181,6 +216,10 @@ try {
     await page.fill('[name=Warframes]', 'Volt')
     await page.click('#editor button')
     await checkCard()
+    assert.match(
+      await page.getByText('Find builds', { exact: true }).getAttribute('href'),
+      /item=Volt/,
+    )
     assert.ok(
       artwork.has('Volt.png') && artwork.has('wiki.warframe.com'),
       'Missing portrait or rank artwork',

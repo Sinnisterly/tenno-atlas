@@ -1,0 +1,374 @@
+.inner.builds,
+.inner.items,
+.inner.relic,
+.inner.market {
+  max-width: 1160px;
+}
+.builds #results {
+  margin-top: 20px;
+}
+.build-tools,
+.build-filters,
+.build-range,
+.byline,
+.build-range label,
+#favorites {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.build-tools input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+}
+#favorites {
+  height: 48px;
+  justify-content: center;
+}
+#favorites span {
+  font-variant-numeric: tabular-nums;
+}
+.build-filters {
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+.build-filters select,
+.build-range select {
+  height: 41px;
+  margin: 0;
+  font-size: 16px;
+}
+.build-filters select {
+  min-width: 145px;
+}
+#vote-note {
+  color: #bdc1cb;
+  margin-bottom: 16px;
+}
+#clear[hidden] {
+  display: none;
+}
+.build-range label {
+  margin-left: auto;
+}
+#clear {
+  background: none;
+  border-color: transparent;
+  color: var(--gold);
+}
+#clear:hover {
+  text-decoration: underline;
+}
+.build-range {
+  justify-content: space-between;
+  margin: 24px 0 15px;
+  color: #bdc1cb;
+  font-size: 16px;
+}
+.build-range select {
+  color: var(--paper);
+  width: auto;
+}
+.gear-scope {
+  margin-top: 15px;
+  color: var(--gold);
+}
+#guide-list,
+.gear-grid {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.gear-grid {
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 14px;
+}
+.gear-grid a.entry,
+.build-card {
+  background: #191c21;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  position: relative;
+  min-width: 0;
+}
+.gear-grid a.entry:hover,
+.build-card:has(a:hover) {
+  border-color: #ad9064;
+}
+.gear-grid a.entry {
+  display: flex;
+  justify-content: flex-start;
+  flex-direction: column;
+  gap: 4px;
+  text-align: center;
+  padding: 0 0 14px;
+}
+.gear-grid a.entry > b {
+  font: 600 19px/1.2 var(--display);
+  padding: 0 8px;
+}
+.gear-grid a.entry > span:last-child {
+  font-size: 14px;
+  white-space: normal;
+}
+.gear-grid a.entry svg.lucide-chevron-right {
+  display: none;
+}
+.gear-grid a.entry > .thumb,
+.build-art {
+  background: radial-gradient(
+    ellipse at center,
+    #373c43 0%,
+    #21252d 56%,
+    #181b21 100%
+  );
+}
+.gear-grid a.entry > .thumb {
+  width: 100%;
+  height: 154px;
+  margin-bottom: 7px;
+  padding: 8px;
+  object-fit: contain;
+  object-position: center;
+}
+.build-card {
+  display: flex;
+  flex-direction: column;
+}
+.guide-link {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  color: inherit;
+}
+.build-art {
+  height: 172px;
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+.build-art > .thumb {
+  width: 100%;
+  height: 164px;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 8px #0007);
+}
+.build-art small {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  font-weight: 600;
+  color: var(--gold);
+  background: #101216eb;
+  padding: 3px 8px;
+  border-radius: 4px;
+}
+.save {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  border: 1px solid #ffffff24;
+  border-radius: 50%;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  background: #101216d9;
+  color: #d3d6df;
+}
+[aria-pressed='true'] {
+  color: var(--gold);
+  border-color: #b09566;
+}
+[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+.build-caption {
+  padding: 14px 10px 17px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.build-caption h2 {
+  font-size: 24px;
+  justify-content: center;
+  line-height: 1.12;
+  margin-bottom: 5px;
+}
+.build-caption div {
+  color: #e0e1e4;
+  font-size: 17px;
+}
+.build-caption small {
+  margin-top: 4px;
+  color: #b3b8c1;
+  font-size: 15px;
+}
+.byline {
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  margin: auto 14px 0;
+  padding: 11px 0;
+  color: var(--gold);
+  font-size: 15px;
+}
+.builds .source-note {
+  font-size: 15px;
+  margin-top: 22px;
+}
+.no-guides {
+  grid-column: 1/-1;
+  padding: 32px 0;
+  border-top: 1px solid var(--line);
+}
+.items .detail,
+.relic .detail {
+  margin-bottom: 18px;
+}
+.gear-grid + .heading {
+  margin-top: 36px;
+}
+@media (max-width: 1100px) {
+  #guide-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 790px) {
+  #guide-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .build-filters select {
+    min-width: 0;
+    flex: 1;
+  }
+}
+@media (max-width: 680px) {
+  .build-card:only-child {
+    grid-column: 1 / -1;
+    width: min(100%, 360px);
+    justify-self: center;
+  }
+  header nav {
+    display: grid;
+    grid-template-columns: repeat(20, minmax(0, 1fr));
+    height: 84px;
+    gap: 0;
+    text-align: center;
+    font-size: 14px;
+  }
+  header nav a {
+    white-space: normal;
+    line-height: 1.1;
+    grid-column: span 5;
+  }
+  header nav:has(a:nth-child(9)) a:nth-child(-n + 5) {
+    grid-column: span 4;
+  }
+  .build-filters {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .build-filters select {
+    width: 100%;
+  }
+  .build-tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .build-tools input {
+    width: 100%;
+  }
+  #favorites {
+    position: absolute;
+    right: 0;
+    top: 24px;
+    height: 42px;
+    padding: 8px 10px;
+    gap: 6px;
+    font-size: 15px;
+  }
+  .builds {
+    position: relative;
+  }
+  .build-range {
+    gap: 4px;
+    font-size: 14px;
+    margin: 10px 0 12px;
+  }
+  .build-range label {
+    gap: 5px;
+  }
+  #clear {
+    padding: 6px;
+    text-align: left;
+    justify-self: start;
+  }
+  .gear-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .gear-grid a.entry > .thumb {
+    height: 132px;
+    padding: 6px;
+  }
+  .build-art {
+    height: 148px;
+  }
+  .build-art > .thumb {
+    height: 130px;
+  }
+  .build-art small {
+    top: auto;
+    left: 6px;
+    bottom: 5px;
+    font-size: 13px;
+  }
+  .save {
+    width: 44px;
+    height: 44px;
+    top: 4px;
+    right: 4px;
+  }
+  .build-caption {
+    padding: 11px 7px;
+  }
+  .build-caption h2 {
+    font-size: 21px;
+  }
+  .build-caption div {
+    font-size: 15px;
+    line-height: 1.25;
+  }
+  .build-caption small {
+    font-size: 14px;
+  }
+  .byline {
+    font-size: 14px;
+    margin: auto 8px 0;
+    gap: 2px;
+    flex-wrap: wrap;
+  }
+  .byline small {
+    font-size: 13px;
+  }
+}
+@media (max-width: 370px) {
+  header nav {
+    font-size: 13px;
+  }
+  .build-range label {
+    font-size: 0;
+    gap: 0;
+  }
+  .build-range select {
+    max-width: 140px;
+  }
+  .byline {
+    justify-content: center;
+    flex-direction: column;
+  }
+}
