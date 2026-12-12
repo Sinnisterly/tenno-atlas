@@ -112,7 +112,41 @@ export async function lookup(path, q, env) {
   }
   const index = await catalog(env)
   if (path === 'profile') {
-    if (!name || /[/?#]/.test(name) || /^\.+$/.test(name))
+    if (/^[a-f\d]{24}$/i.test(name)) {
+      const payload = await json(
+        'https://api.warframe.com/cdn/getProfileViewingData.php?playerId=' + name,
+        300,
+      )
+      const player = payload.Results?.[0]
+      if (!player?.DisplayName) throw Error('No PC profile found for that account ID.')
+      const equipment = Object.entries({
+        suits: ['Suits', 's'],
+        primary: ['LongGuns', 'l'],
+        secondary: ['Pistols', 'p'],
+        melee: ['Melee', 'm'],
+      }).map(([slot, [group, key]]) => {
+        const id = player.LoadOutPreset?.[key]?.ItemId?.$oid
+        const item = id && player.LoadOutInventory?.[group]?.find(
+          (entry) => entry.ItemId?.$oid === id,
+        )
+        return [slot, item ? [{ uniqueName: item.ItemType }] : []]
+      })
+      const profile = {
+        displayName: player.DisplayName.replace(/[\uE000-\uF8FF]+$/u, ''),
+        masteryRank: player.PlayerLevel,
+        loadout: Object.fromEntries(equipment),
+      }
+      const weapons = (payload.Stats?.Weapons || []).map((entry) => ({
+        uniqueName: entry.type,
+        equipTime: entry.equipTime,
+      }))
+      return {
+        name: profile.displayName,
+        rank: profile.masteryRank,
+        cards: profileCards(profile, { weapons }, index),
+      }
+    }
+    if (!name || /[/?]/.test(name) || /^\.+$/.test(name))
       throw Error('Enter a player name.')
     const url = status + '/profile/' + encodeURIComponent(name)
     const p = await json(url, 120)

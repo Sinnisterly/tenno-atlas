@@ -10,6 +10,8 @@ Run `npm test` for the logic checks and `npm run build` to refresh the item cata
 
 The site uses a local WFCD item index. Live lookups need internet access. A timer marked with ≈ uses the last known cycle boundary. Profile availability depends on the public API. Use the loadout editor if the service cannot find a player.
 
+In Profiles, search by in-game name. If WFCD returns no result for a PC player, enter the 24-character Warframe account ID in the same box. You can find your own `user_id` on the [Warframe account data page](https://www.warframe.com/api/user-data) while signed in. The ID lookup reads the profile directly from Warframe. Choose **Current loadout** or **Most used** to preview a card, then select **Download PNG**.
+
 ## First release
 
 | Tool | What it does |

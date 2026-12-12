@@ -431,13 +431,13 @@ async function profiles() {
           .join('') +
         (p.cards.length ? '' : empty('No equipment data returned.'))
     } catch (err) {
-      result = empty(err.message + ' You can still create a card below.')
+      result = empty(err.message + ' Try your PC account ID or build a card below.')
     }
   }
   return (
     result +
     section('user-round', 'Build a loadout card') +
-    `<form id="editor" class="panel editor"><label>Player name<input name="name" maxlength="36" required value="${e(query)}"></label><label>Mastery Rank<input type="number" name="rank" min="0" max="99" placeholder="Optional"></label>
+    `<form id="editor" class="panel editor"><label>Player name<input name="name" maxlength="36" required value="${e(/^[a-f\d]{24}$/i.test(query) ? '' : query)}"></label><label>Mastery Rank<input type="number" name="rank" min="0" max="99" placeholder="Optional"></label>
  ${slots
    .map(
      (type, i) =>
@@ -492,7 +492,7 @@ async function route() {
   main.innerHTML =
     page === 'home'
       ? home()
-      : `<div class="wrap inner"><h1>${title}</h1>${search ? searchBox({ profile: 'Enter a player name', market: 'Find an item or set', wiki: 'Search the Warframe Wiki', relic: 'Find a relic' }[page]) : ''}<div id="results">${empty('Loading...')}</div></div>`
+      : `<div class="wrap inner"><h1>${title}</h1>${search ? searchBox({ profile: 'Player name or PC account ID', market: 'Find an item or set', wiki: 'Search the Warframe Wiki', relic: 'Find a relic' }[page]) : ''}<div id="results">${empty('Loading...')}</div></div>`
   wireSearch()
   icons()
   window.scrollTo(0, 0)
