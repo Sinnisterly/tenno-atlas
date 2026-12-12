@@ -28,7 +28,10 @@ export default {
         return Response.json(
           {
             discord: (env.DB && env.DISCORD_ID) || false,
-            market: env.MARKET_ENABLED === 'true',
+            market:
+              env.MARKET_ENABLED === 'true' && env.MARKET_GUIDE_ONLY !== 'true',
+            priceGuide:
+              env.MARKET_ENABLED === 'true' && env.MARKET_GUIDE_ONLY === 'true',
           },
           { headers },
         )

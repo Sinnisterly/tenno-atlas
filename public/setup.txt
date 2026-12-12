@@ -3,6 +3,9 @@ Tenno Atlas | Self-hosting and release guide
 Choose one installation per bot. You control the Cloudflare account, Discord application, database and secrets. The same installation can serve multiple Discord servers. Players never need hosting credentials. You can also run the site without Discord.
 
 Free setup
+The catalog build downloads public WFCD reward tables and wiki thumbnail links. Local builds reuse these files for six hours. If a download fails, the build uses cached data or the installed item package.
+
+If your host cannot fetch Warframe.market orders, enable Market and add "MARKET_GUIDE_ONLY": "true" under vars in wrangler.host.json before deploying. This uses WFInfo averages and trade counts where available. Current listings open on Warframe.market. Leave the Discord Market command off in this mode. Running configure again replaces this local setting.
 Use a public GitHub repository for GitHub Pages and a Cloudflare Workers Free account with a workers.dev address. A Worker can serve both the site and API if you prefer to skip GitHub Pages. Discord support also uses D1 Free and one scheduled trigger. Stay on free plans. Requests can fail when usage reaches a quota. Monitor CPU, requests, and D1 usage in Cloudflare. Check https://developers.cloudflare.com/workers/platform/limits/ and https://developers.cloudflare.com/d1/platform/limits/.
 
 The browser generates all four PNGs. Discord displays Components V2 summaries with a link to the selected card. Leave SELF_HOSTED_PNG false on Workers Free. The optional server renderer is CPU intensive. A shared snapshot contains the information displayed on the card. Read privacy.txt before inviting others.

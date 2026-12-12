@@ -3,6 +3,7 @@ import '@fontsource/barlow-semi-condensed/latin-700.css'
 import '@fontsource/source-sans-3/latin-400.css'
 import '@fontsource/source-sans-3/latin-600.css'
 import './style.css'
+import { guide } from './guide'
 import {
   Search,
   Globe2,
@@ -58,6 +59,34 @@ const icons = () =>
 const icon = (name: string) => '<i data-lucide="' + name + '"></i>'
 const base = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
 let marketEnabled = false
+let guideOnly = false
+
+const images = new Map<string, string>()
+const places = new Map<string, string>()
+function thumb(name, location = false) {
+  const place = name.split('/')[0].split(',')[0]
+  const item =
+    images.get(name) ||
+    images.get(name.replace(/ Relic.*$/, ' Intact')) ||
+    images.get(name.replace(/ Set$/, ''))
+  const url = (location && places.get(place)) || (item && art(item))
+  return url
+    ? '<img class="thumb" alt="" loading="lazy" src="' + e(url) + '">'
+    : '<span class="thumb">' + icon(location ? 'orbit' : 'layers') + '</span>'
+}
+document.addEventListener(
+  'error',
+  (event) => {
+    const el = event.target
+    if (el instanceof HTMLImageElement && el.classList.contains('thumb')) {
+      const fallback = document.createElement('span')
+      fallback.className = 'thumb missing'
+      fallback.setAttribute('aria-hidden', 'true')
+      el.replaceWith(fallback)
+    }
+  },
+  true,
+)
 let lastProfile: { id: string; expires: number; value: any }
 let cardUrl = ''
 export async function api(path, options = {}) {
@@ -83,6 +112,8 @@ const pages = {
   home: 'Overview',
   items: 'Items',
   relic: 'Relics',
+  rotations: 'Rotations',
+  wiki: 'Wiki',
   market: 'Market',
   profile: 'Profiles',
   updates: 'Patch notes',
@@ -101,13 +132,13 @@ function wireSearch() {
     const q = input.value.trim()
     const list = target === 'market' ? trades : index
     $('#suggest').innerHTML =
-      !q || ['profile', 'wiki'].includes(target)
+      !q || target === 'profile'
         ? ''
         : findItems(list, q, target === 'relic' ? 'Relics' : '')
             .slice(0, 6)
             .map(
               ([name, type]) =>
-                `<a href="${link(target, name)}">${e(name)}<small>${target === 'market' ? 'Market' : type}</small></a>`,
+                `<a href="${link(target, name)}">${thumb(name)}<b>${e(name)}</b><small>${target === 'market' ? 'Market' : type}</small></a>`,
             )
             .join('')
   }
@@ -115,7 +146,9 @@ function wireSearch() {
   form.onsubmit = (event) => {
     event.preventDefault()
     $('#suggest').innerHTML = ''
-    location.hash = link(target, input.value.trim())
+    const next = link(target, input.value.trim())
+    if (location.hash === next) void route()
+    else location.hash = next
   }
 }
 document.addEventListener('click', (ev) => {
@@ -254,7 +287,7 @@ function itemLinks(rows) {
     rows
       .map(
         ([name, type]) =>
-          `<a class="row" href="${link('items', name)}"><b>${e(name)}</b><span>${e(type)} ${icon('chevron-right')}</span></a>`,
+          `<a class="row entry" href="${link(images.has(name) && / (Intact|Exceptional|Flawless|Radiant)$/.test(name) ? 'relic' : 'items', name)}">${thumb(name)}<b>${e(name)}</b><span>${e(type)} ${icon('chevron-right')}</span></a>`,
       )
       .join('') +
     '</div>'
@@ -274,12 +307,66 @@ async function items() {
         wiki(query) +
         '">Search the wiki ↗</a>'
       )
-    return itemLinks(
-      query
-        ? matches.slice(0, 60)
-        : index
-            .filter((x) => x[1] === (page === 'relic' ? 'Relics' : 'Warframes'))
-            .slice(0, 24),
+    const groups =
+      page === 'relic'
+        ? ['Lith', 'Meso', 'Neo', 'Axi', 'Requiem']
+        : [
+            'Warframes',
+            'Primary',
+            'Secondary',
+            'Melee',
+            'Mods',
+            'Arcanes',
+            'Resources',
+          ]
+    const group = groups.includes(params.get('group'))
+      ? params.get('group')
+      : groups[0]
+    const groupNav =
+      '<div class="actions categories">' +
+      groups
+        .map(
+          (x) =>
+            '<a ' +
+            (group === x ? 'aria-current="page"' : '') +
+            ' href="#' +
+            page +
+            '?group=' +
+            x +
+            '">' +
+            x +
+            '</a>',
+        )
+        .join('') +
+      '</div>'
+    return (
+      (query ? '' : groupNav) +
+      '<div class="browse">' +
+      itemLinks(
+        query
+          ? matches.slice(0, 60)
+          : index
+              .filter((x) =>
+                page === 'relic'
+                  ? x[1] === 'Relics' && x[0].startsWith(group + ' ')
+                  : x[1] === group,
+              )
+              .filter((x) => page !== 'relic' || x[0].endsWith(' Intact'))
+              .sort((a, b) => a[0].localeCompare(b[0], 'en', { numeric: true }))
+              .slice(0, params.has('all') ? undefined : 24),
+      ) +
+      '</div>' +
+      (!query && !params.has('all')
+        ? '<a class="more" href="#' +
+          page +
+          '?group=' +
+          group +
+          '&all=1">Show all ' +
+          group +
+          ' ' +
+          icon('arrow-right') +
+          '</a>'
+        : '')
     )
   }
   const row = matches[0]
@@ -290,67 +377,131 @@ async function items() {
     record
   const refinements = ['Intact', 'Exceptional', 'Flawless', 'Radiant']
   const root = name.replace(/ (Intact|Exceptional|Flawless|Radiant)$/, '')
-  const market =
-    category === 'Warframes' && name.endsWith(' Prime') ? name + ' Set' : name
-  return `<div class="panel detail"><img src="${art(image)}" alt=""><div><small>${category}${ducats ? ' · ' + ducats + ' Ducats' : ''}</small><h2>${e(name)}</h2><p>${e(info)}</p><div class="actions">${marketEnabled ? '<a href="' + link('market', market) + '">Market</a>' : ''}<a href="${wiki(parent || name)}">Wiki ↗</a>${parent ? '<a href="' + link('items', parent) + '">' + e(parent) + '</a>' : ''}</div></div></div>
- ${parts.length ? section('layers', 'Components') + itemLinks(parts.map((n) => [n, 'Drops'])) : ''}
- ${rewards.length ? section('layers', 'Relic rewards') + '<div class="actions">' + refinements.map((r) => '<a href="' + link('relic', root + ' ' + r) + '">' + r + '</a>').join('') + '</div>' + itemLinks(rewards.map(([n, ch]) => [n, ch + '%'])) : ''}
- ${section('orbit', 'Drop locations')}${
+  const market = rewards.length
+    ? root + ' Relic'
+    : name.endsWith(' Prime')
+      ? name + ' Set'
+      : name
+  const subject = parent || (rewards.length ? root + ' Relic' : name)
+  const facts = [
+    record.mastery > 0 ? 'MR ' + record.mastery : '',
+    record.buildPrice
+      ? record.buildPrice.toLocaleString('en-US') + ' credits to craft'
+      : '',
+    record.buildTime
+      ? Math.ceil(record.buildTime / 60) >= 60
+        ? Number((record.buildTime / 3600).toFixed(1)) + ' hr build'
+        : Math.ceil(record.buildTime / 60) + ' min build'
+      : '',
+    record.vaulted ? 'Vaulted' : '',
+  ].filter(Boolean)
+  const purchase = record.bpCost
+    ? '<div class="panel row purchase">' +
+      thumb('Market', true) +
+      '<div><small>In-game Market</small>Buy the ' +
+      e(parent ? name : name + ' Blueprint') +
+      ' for <b>' +
+      Number(record.bpCost).toLocaleString('en-US') +
+      ' credits</b>.</div></div>'
+    : ''
+  return `<div class="panel detail">${image ? '<img src="' + art(image) + '" alt="">' : icon('layers')}<div><small>${category}${ducats ? ' · ' + ducats + ' Ducats' : ''}</small><h2>${e(name)}</h2><p>${e(info || '')}</p><div class="facts">${e(facts.join(' · '))}</div><div class="actions"><a href="${wiki(subject)}">Wiki ↗</a>${parent ? '<a href="' + link('items', parent) + '">' + e(parent) + '</a>' : ''}<a hidden data-trade="${e(market)}" href="${link('market', market)}">Market</a></div></div></div>
+ ${purchase}<div id="guide" data-title="${e(subject)}"></div>
+ ${parts.length ? section('layers', 'Components') + itemLinks(parts.map((n, i) => [n, record.sources?.[i] || 'Details'])) : ''}
+ ${rewards.length ? section('layers', 'Relic rewards') + '<div class="actions levels">' + refinements.map((r) => '<a ' + (name.endsWith(' ' + r) ? 'aria-current="page" ' : '') + 'href="' + link('relic', root + ' ' + r) + '">' + r + '</a>').join('') + '</div>' + itemLinks(rewards.map(([n, ch]) => [n, ch + '%'])) : ''}
+ ${drops.length ? section('orbit', 'Drop locations') : ''}${
    drops.length
      ? '<div class="panel">' +
        drops
-         .map(([location, ch]) => {
+         .sort((a, b) => b[1] - a[1])
+         .map(([location, ch, amount]) => {
            const m = location.match(/^(.+) Relic(?: \((.+)\))?$/)
            return (
-             '<div class="row">' +
+             '<div class="row entry">' +
+             thumb(location, true) +
+             '<div>' +
+             (amount ? e(amount) + ' · ' : '') +
              (m
                ? '<a class="gold" href="' +
                  link('relic', m[1] + ' ' + (m[2] || 'Intact')) +
                  '">' +
                  e(location) +
                  '</a>'
-               : e(location)) +
-             '<b>' +
+               : '<a href="' +
+                 wiki(location.split('/')[0]) +
+                 '">' +
+                 e(location) +
+                 ' ↗</a>') +
+             '</div><b>' +
              e(ch) +
              '%</b></div>'
            )
          })
          .join('') +
        '</div>'
-     : empty(
-         parts.length
-           ? 'Choose a component to see its drop locations.'
-           : 'No drop locations listed. Check the wiki for acquisition details.',
-       )
+     : purchase || parts.length
+       ? ''
+       : empty(
+           record.vaulted
+             ? 'This relic is vaulted. You can still open relics you own.'
+             : 'No mission rewards are listed. Check the wiki for other ways to get this item.',
+         )
  }`
+}
+let priceList: Promise<any[]> | undefined
+async function priceCatalog() {
+  if (trades.length) return trades
+  priceList ??= api('trades')
+  try {
+    trades = await priceList
+    return trades
+  } finally {
+    priceList = undefined
+  }
 }
 async function market() {
   if (!marketEnabled) return empty('Market is disabled on this host.')
   if (!trades.length) {
-    trades = await api('trades')
-    if (document.activeElement === $('#search input'))
+    await priceCatalog()
+    if (page === 'market' && document.activeElement === $('#search input'))
       $('#search input').oninput()
   }
-  if (!query) return empty('Search by item, part, or set name.')
+  const choices = (rows) =>
+    '<div class="panel">' +
+    rows
+      .map(
+        ([name, , , price]) =>
+          '<a class="row entry" href="' +
+          link('market', name) +
+          '">' +
+          thumb(name) +
+          '<b>' +
+          e(name) +
+          '</b><span>' +
+          (price ? e(price) + ' pt ' : '') +
+          icon('chevron-right') +
+          '</span>' +
+          '</a>',
+      )
+      .join('') +
+    '</div>'
+  if (!query)
+    return (
+      (guideOnly
+        ? '<p>WFInfo averages in platinum. Open an item to check current orders on Warframe.market.</p>'
+        : '') +
+      section('layers', 'Prime sets') +
+      choices(
+        trades
+          .filter((x) => x[0].endsWith(' Prime Set') && (!guideOnly || x[3]))
+          .sort((a, b) => a[0].localeCompare(b[0]))
+          .slice(0, 16),
+      )
+    )
   const possible = findItems(trades, query)
   if (!possible.length)
     return empty('No matching listings in the Market catalog.')
   if (possible[0][0].toLowerCase() !== query.toLowerCase())
-    return (
-      '<div class="panel">' +
-      possible
-        .slice(0, 30)
-        .map(
-          (x) =>
-            '<a class="row" href="' +
-            link('market', x[0]) +
-            '">' +
-            e(x[0]) +
-            '</a>',
-        )
-        .join('') +
-      '</div>'
-    )
+    return choices(possible.slice(0, 30))
   const select = (key, opts) =>
     '<select aria-label="' +
     key +
@@ -394,7 +545,40 @@ async function market() {
   } catch (err) {
     return filters + empty(err.message)
   }
+  const headline =
+    '<div class="market-title">' +
+    thumb(possible[0][0]) +
+    '<h2>' +
+    e(possible[0][0]) +
+    '</h2></div>'
+  if (result.guide) {
+    const parts = trades.filter(
+      (x) =>
+        possible[0][0].endsWith(' Set') &&
+        x[0].startsWith(possible[0][0].slice(0, -3)) &&
+        x[0] !== possible[0][0] &&
+        x[3],
+    )
+    return (
+      headline +
+      '<div class="panel guide-price"><small>WFInfo · Average price</small><h2>' +
+      (result.average ? e(result.average) + ' platinum' : 'No recent average') +
+      '</h2>' +
+      (result.volume != null
+        ? '<p>Trade volume today <b>' +
+          e(result.volume) +
+          '</b> · Yesterday <b>' +
+          e(result.previousVolume) +
+          '</b></p>'
+        : '') +
+      '<p>Check Warframe.market for live buy and sell orders.</p><a class="gold" href="https://warframe.market/items/' +
+      e(result.slug) +
+      '">View orders ↗</a></div>' +
+      (parts.length ? section('layers', 'Part averages') + choices(parts) : '')
+    )
+  }
   return (
+    headline +
     filters +
     '<div class="panel">' +
     (result.orders
@@ -544,23 +728,30 @@ async function profiles() {
         '<span id="storage-status" role="status"></span></div>'
       : '') +
     result +
-    '<p><a class="gold" href="./player-guide.txt" download>Download player instructions</a> · <a class="gold" href="./privacy.txt">Privacy</a></p>' +
     `<details class="login-help">
       <summary>Find my account ID on Windows</summary>
       <p>Sign in to Warframe and load into your Orbiter. Choose the file below by pasting <code>%LOCALAPPDATA%\\Warframe\\EE.log</code> into the file picker.</p>
       <p>Your browser checks the latest login locally. Only the account ID is sent when you search.</p>
       <input id="login-file" type="file" accept=".log" aria-label="Choose Warframe EE.log">
       <p id="login-status" role="status"></p>
-    </details>` +
-    section('user-round', 'Build a loadout card') +
+    </details><p class="instructions"><a href="./player-guide.txt" download>Player guide ↓</a> · <a href="./privacy.txt">Privacy</a></p>` +
+    '<details class="manual" ' +
+    (result ? '' : 'open') +
+    '><summary>' +
+    icon('user-round') +
+    ' Build a loadout card</summary><p>Choose your gear to make a card without a profile lookup.</p>' +
     `<form id="editor" class="panel editor"><label>Player name<input name="name" maxlength="36" required value="${e(/^[a-f\d]{24}$/i.test(query) ? '' : query)}"></label><label>Mastery Rank<input type="number" name="rank" min="0" max="99" placeholder="Optional"></label>
  ${slots
    .map(
      (type, i) =>
-       '<label>' +
+       '<label class="gear-field"><span>' +
+       thumb(['Volt', 'Nataruk', 'Scyotid', 'Spinnerex'][i]) +
+       '</span>' +
        (i ? type : 'Warframe') +
        '<input name="' +
        type +
+       '" placeholder="' +
+       (i ? 'Optional' : 'Choose a Warframe') +
        '" list="' +
        type +
        '" maxlength="65" ' +
@@ -574,8 +765,30 @@ async function profiles() {
          .join('') +
        '</datalist></label>',
    )
-   .join('')}<button>Preview card</button></form>`
+   .join('')}<button>Preview card</button></form></details>`
   )
+}
+function noteRows(entries) {
+  return entries
+    .map(
+      (x) =>
+        '<a class="row note" href="' +
+        e(x.url) +
+        '">' +
+        (x.image
+          ? '<img loading="lazy" src="' + e(x.image) + '" alt="">'
+          : '<span class="note-art">' + icon('newspaper') + '</span>') +
+        '<div><small>' +
+        e(x.date || 'PC') +
+        '</small><h2>' +
+        e(x.title) +
+        '</h2>' +
+        (x.summary ? '<p>' + e(x.summary) + '</p>' : '') +
+        '</div>' +
+        icon('arrow-up-right') +
+        '</a>',
+    )
+    .join('')
 }
 async function route() {
   if (cardUrl) URL.revokeObjectURL(cardUrl)
@@ -611,7 +824,11 @@ async function route() {
   main.innerHTML =
     page === 'home'
       ? home()
-      : `<div class="wrap inner"><h1>${title}</h1>${search ? searchBox({ profile: 'Player name or PC account ID', market: 'Find an item or set', wiki: 'Search the Warframe Wiki', relic: 'Find a relic' }[page]) : ''}<div id="results">${empty('Loading...')}</div></div>`
+      : `<div class="wrap inner ${Object.hasOwn(pages, page) ? page : 'other'} ${!query && !params.has('card') ? 'landing' : ''}"><h1>${title}</h1>${page === 'profile' && !query && !params.has('card') ? "<p class='intro'>Look up a PC account to see career stats, gear, and appearance. Use your account ID if your name isn’t found.</p>" : ''}${search ? searchBox({ profile: 'Player name or PC account ID', market: 'Find an item or set', wiki: 'Search the Warframe Wiki', relic: 'Find a relic' }[page]) : ''}<div id="results">${empty('Loading...')}</div></div>`
+  document.title = title + ' | Tenno Atlas'
+  if (page === 'profile' && params.has('card')) $('#search').remove()
+  if (page === 'profile' && /^[a-f0-9]{24}$/i.test(query))
+    $('#search input').value = ''
   wireSearch()
   icons()
   window.scrollTo(0, 0)
@@ -624,34 +841,86 @@ async function route() {
       return world()
     } else if (page === 'profile') content = await profiles()
     else if (page === 'market') content = await market()
-    else if (page === 'wiki')
+    else if (page === 'wiki') {
       content = query
-        ? '<a class="more" href="' +
+        ? '<div id="guide" data-title="' +
+          e(query) +
+          '"></div><a class="more" href="' +
           wiki(query) +
-          '">Search the Warframe Wiki for ' +
+          '">All wiki results for ' +
           e(query) +
           ' ↗</a>'
-        : ''
-    else if (page === 'updates')
+        : section('layers', 'Explore the wiki') +
+          '<div class="panel">' +
+          [
+            'Warframes',
+            'Void Relic',
+            'Mod',
+            'The Circuit',
+            'Steel Path',
+            'Nightwave',
+            'Railjack',
+            'Orokin Cell',
+          ]
+            .map(
+              (n) =>
+                '<a class="row entry" href="' +
+                link('wiki', n) +
+                '">' +
+                thumb(n, true) +
+                '<b>' +
+                e(n) +
+                '</b>' +
+                icon('chevron-right') +
+                '</a>',
+            )
+            .join('') +
+          '</div>'
+    } else if (page === 'updates') {
+      const list = await api('updates?preview=1')
       content =
-        '<div class="panel">' +
-        (await api('updates'))
-          .map(
-            (x) =>
-              '<a class="row" href="' +
-              e(x.url) +
-              '">' +
-              e(x.title) +
-              icon('arrow-up-right') +
-              '</a>',
-          )
-          .join('') +
-        '</div>'
-    else if (page === 'discord' || page === 'admin')
+        '<div class="panel notes">' +
+        noteRows(list) +
+        '</div>' +
+        (list.length === 3
+          ? '<button id="older">Older patch notes</button>'
+          : '')
+    } else if (page === 'discord' || page === 'admin')
       return await admin(host, base, api)
     else content = await items()
     if (id !== version) return
     host.innerHTML = content
+    const listing = $('[data-trade]')
+    if (marketEnabled && listing)
+      void priceCatalog()
+        .then((rows) => {
+          if (
+            listing.isConnected &&
+            rows.some(([name]) => name === listing.dataset.trade)
+          )
+            listing.hidden = false
+        })
+        .catch(() => {})
+    if ($('#guide'))
+      void guide($('#guide'), $('#guide').dataset.title, page !== 'wiki')
+    if ($('#older')) {
+      const older = $('#older')
+      older.onclick = async () => {
+        older.disabled = true
+        try {
+          const offset = $('.notes').children.length
+          const entries = await api('updates?preview=1&offset=' + offset)
+          if (id !== version) return
+          $('.notes').insertAdjacentHTML('beforeend', noteRows(entries))
+          if (entries.length < 3 || offset >= 12) older.remove()
+          icons()
+        } catch {
+          older.textContent = 'Try loading older notes again'
+        } finally {
+          older.disabled = false
+        }
+      }
+    }
     icons()
     for (const action of ['remember', 'forget']) {
       const button = $('#' + action)
@@ -720,6 +989,25 @@ async function route() {
         p.set('q', query)
         location.hash = '#market?' + p
       }
+    for (const input of document.querySelectorAll<HTMLInputElement>(
+      '.gear-field input',
+    )) {
+      input.oninput = () => {
+        const match = index.find(
+          (x) =>
+            x[1] === input.name &&
+            x[0].toLowerCase() === input.value.trim().toLowerCase(),
+        )
+        const slot = input.closest('label').querySelector('span')
+        slot.innerHTML = thumb(
+          match?.[0] ||
+            ['Volt', 'Nataruk', 'Scyotid', 'Spinnerex'][
+              slots.indexOf(input.name)
+            ],
+        )
+        slot.classList.toggle('selected', Boolean(match))
+      }
+    }
     if ($('#editor'))
       $('#editor').onsubmit = (ev) => {
         ev.preventDefault()
@@ -774,10 +1062,16 @@ async function route() {
 }
 Promise.all([
   fetch('./data/index.json').then((r) => r.json()),
+  fetch('./data/places.json')
+    .then((r) => r.json())
+    .then((rows) => rows.forEach(([name, url]) => places.set(name, url)))
+    .catch(() => {}),
   api('config').catch(() => ({ market: false })),
 ])
-  .then(([data, config]) => {
-    marketEnabled = config.market
+  .then(([data, , config]) => {
+    for (const [name, , , file] of data) if (file) images.set(name, file)
+    guideOnly = !!config.priceGuide
+    marketEnabled = config.market || guideOnly
     index = data
     route()
     window.onhashchange = route

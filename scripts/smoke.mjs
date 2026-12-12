@@ -93,11 +93,23 @@ try {
   await check('Relics', () =>
     visit('#relic?q=Axi%20A1%20Intact', '#results .row'),
   )
-  await check('Patch notes', () => visit('#updates', '#results .row'))
+  await check('Blueprint cost and component sources', async () => {
+    await visit('#items?q=Ash%20Blueprint', '.purchase')
+    assert.match(await page.locator('.purchase').innerText(), /35,000 credits/)
+    assert.equal(await page.locator('.detail [data-trade]:visible').count(), 0)
+    await visit('#items?q=Ash%20Chassis%20Blueprint', '.entry')
+    assert.match(await page.locator('#results').innerText(), /Pluto/)
+  })
+  await check('Patch notes', () => visit('#updates', '.notes .row p'))
   await check('Discord setup', () => visit('#discord', 'a[href="./setup.txt"]'))
   if (await page.locator('header a[href="#market"]').count()) {
-    await check('Market offers', async () => {
-      await visit('#market?q=Loki%20Prime%20Set', '#filters')
+    await check('Market orders or WFInfo price guide', async () => {
+      await visit('#market?q=Loki%20Prime%20Set', '#filters, .guide-price')
+      if (await page.locator('.guide-price').count())
+        assert.match(
+          await page.locator('.guide-price h2').innerText(),
+          /\d+ platinum/,
+        )
       assert.ok(
         await page.locator('#results a[href*="warframe.market/items"]').count(),
       )

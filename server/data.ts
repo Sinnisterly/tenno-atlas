@@ -1,4 +1,5 @@
 import { advanceCycles } from './cycles.ts'
+import { highlight } from './notes.ts'
 import { findItems, playerCards } from '../src/shared.ts'
 export async function catalog(env, file = 'index') {
   return (
@@ -32,7 +33,8 @@ export async function remote(url, ttl = 60, headers = {}) {
     }
     response = await fetch(url, {
       headers: {
-        'User-Agent': 'TennoAtlas/0.1 (Warframe community lookup)',
+        'User-Agent':
+          'TennoAtlas/1.0 (+https://github.com/Sinnisterly/tenno-atlas)',
         ...headers,
       },
       signal: AbortSignal.timeout(12000),
@@ -60,8 +62,13 @@ async function json(url, ttl = 60) {
   return (await remote(url, ttl)).json<any>()
 }
 let marketItems: { expires: number; items: any[] }
-async function tradeIndex() {
+async function tradeIndex(env) {
   if (marketItems?.expires > Date.now()) return marketItems.items
+  const bundled = await catalog(env, 'trades').catch(() => [])
+  if (bundled.length) {
+    marketItems = { expires: Date.now() + 3600000, items: bundled }
+    return bundled
+  }
   const items = (await json(market + '/items', 86400)).data.map((x) => [
     x.i18n.en.name,
     x.slug,
@@ -119,13 +126,43 @@ export async function lookup(path, q, env) {
       }),
     ).filter((x) => x.title && !/read patch notes/i.test(x.title))
     if (!notes.length) throw Error('Patch notes are unavailable.')
-    return [...new Map(notes.map((x) => [x.url, x])).values()].slice(0, 15)
+    const list = [...new Map(notes.map((x) => [x.url, x])).values()].slice(
+      0,
+      15,
+    )
+    if (q.get('preview') === '1') {
+      const start = Math.max(
+        0,
+        Math.min(12, Number.parseInt(q.get('offset') || '0') || 0),
+      )
+      return Promise.all(
+        list.slice(start, start + 3).map(async (note) => {
+          try {
+            const article = await remote(note.url, 3600)
+            return { ...note, ...highlight(await article.text()) }
+          } catch {
+            return note
+          }
+        }),
+      )
+    }
+    return list
   }
   if (path === 'market' || path === 'trades') {
     if (env.MARKET_ENABLED !== 'true')
       throw Error('Market lookups are disabled on this deployment.')
-    const items = await tradeIndex()
-    if (path === 'trades') return items
+    const items = await tradeIndex(env)
+    if (path === 'trades') {
+      if (env.MARKET_GUIDE_ONLY !== 'true') return items
+      const rows = await json(status + '/wfinfo/prices', 1800).catch(() => [])
+      const prices = new Map(
+        rows.map((p) => [p.name.toLowerCase(), Number(p.custom_avg)]),
+      )
+      return items.map((item) => [
+        ...item,
+        prices.get(item[0].toLowerCase()) || null,
+      ])
+    }
     const item = items.find((x) => x[0].toLowerCase() === name.toLowerCase())
     if (!item) throw Error('Choose a listed item or set from Market search.')
     const platform = q.get('platform') || 'pc'
@@ -133,18 +170,34 @@ export async function lookup(path, q, env) {
       throw Error('Unknown platform.')
     const rank = q.get('rank')
     const suffix = rank && /^\d{1,2}$/.test(rank) ? '?rank=' + rank : ''
-    const r = await remote(
-      market + '/orders/item/' + item[1] + '/top' + suffix,
-      45,
-      {
+    const live = () =>
+      remote(market + '/orders/item/' + item[1] + '/top' + suffix, 45, {
         Platform: platform,
         Crossplay: String(
           platform !== 'switch' && q.get('crossplay') !== 'false',
         ),
-      },
-    )
+      })
     const side = q.get('side') === 'buy' ? 'buy' : 'sell'
-    const orders = (await r.json<any>()).data[side]
+    const r =
+      env.MARKET_GUIDE_ONLY === 'true' ? null : await live().catch(() => null)
+    if (!r) {
+      const prices = await remote(status + '/wfinfo/prices', 1800)
+      const price = (await prices.json<any[]>()).find(
+        (p) => p.name.toLowerCase() === item[0].toLowerCase(),
+      )
+      const average = Number(price?.custom_avg)
+      return {
+        orders: [],
+        slug: item[1],
+        side,
+        guide: true,
+        average: average > 0 ? average : null,
+        volume: price?.today_vol,
+        previousVolume: price?.yesterday_vol,
+        checked: prices.headers.get('x-checked'),
+      }
+    }
+    const orders = (await r.json()).data[side]
       .sort((a, b) => (side === 'buy' ? -1 : 1) * (a.platinum - b.platinum))
       .slice(0, 3)
     return { orders, slug: item[1], checked: r.headers.get('x-checked'), side }
