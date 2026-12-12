@@ -1,0 +1,26 @@
+{
+  "dependencies": {
+    "@cloudflare/workers-types": "^5.20261209.1",
+    "@fontsource/barlow-semi-condensed": "^5.3.1",
+    "@fontsource/source-sans-3": "^5.3.2",
+    "@resvg/resvg-wasm": "^2.6.2",
+    "@wfcd/items": "^1.1276.57",
+    "lucide": "^1.89.0",
+    "playwright-core": "^1.66.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "wrangler": "^4.173.1"
+  },
+  "name": "tenno-atlas",
+  "type": "module",
+  "scripts": {
+    "catalog": "node scripts/catalog.mjs",
+    "dev": "npm run catalog && vite",
+    "worker": "npm run build && wrangler dev",
+    "build": "npm run catalog && tsc --noEmit && tsc -p server && vite build",
+    "test": "node --test tests/*.test.ts"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.2"
+  }
+}

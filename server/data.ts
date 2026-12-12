@@ -1,0 +1,132 @@
+import { advanceCycles } from './cycles'
+import { profileCards, findItems } from '../src/shared'
+export async function catalog(env, file = 'index') {
+  return (
+    await env.ASSETS.fetch('https://assets.local/data/' + file + '.json')
+  ).json()
+}
+const status = 'https://api.warframestat.us'
+const market = 'https://api.warframe.market/v2'
+let nextMarketRequest = 0
+async function reserveMarketRequest() {
+  const now = Date.now()
+  const wait = Math.max(0, nextMarketRequest - now)
+  if (wait > 1600) throw Error('Market is busy. Try again shortly.')
+  nextMarketRequest = now + wait + 350
+  if (wait) await new Promise((resolve) => setTimeout(resolve, wait))
+}
+export async function remote(url, ttl = 60, headers = {}) {
+  const cache = (caches as unknown as { default: Cache }).default
+  const key = new Request(
+    url +
+      (url.includes('?') ? '&' : '?') +
+      'atlas=' +
+      encodeURIComponent(JSON.stringify(headers)),
+  )
+  let response = await cache.match(key)
+  if (!response) {
+    if (url.startsWith(market)) {
+      await reserveMarketRequest()
+      const recent = await cache.match(key)
+      if (recent) return recent
+    }
+    response = await fetch(url, {
+      headers: {
+        'User-Agent': 'TennoAtlas/0.1 (Warframe community lookup)',
+        ...headers,
+      },
+      signal: AbortSignal.timeout(12000),
+    })
+    if (!response.ok)
+      throw Error(
+        response.status === 404
+          ? 'No result found.'
+          : response.status === 429
+            ? 'Too many requests. Try again shortly.'
+            : 'The data source is unavailable.',
+      )
+    const cached = new Response(response.body, {
+      headers: {
+        'cache-control': 'public, max-age=' + ttl,
+        'x-checked': new Date().toISOString(),
+      },
+    })
+    await cache.put(key, cached.clone())
+    response = cached
+  }
+  return response
+}
+async function json(url, ttl = 60) {
+  return (await remote(url, ttl)).json<any>()
+}
+export async function lookup(path, q, env) {
+  const name = q.get('q')?.trim().slice(0, 110) || ''
+  if (path === 'world') return advanceCycles(await json(status + '/pc', 40))
+  if (path === 'updates') {
+    const html = await (
+      await remote('https://www.warframe.com/en/patch-notes', 240)
+    ).text()
+    const notes = Array.from(
+      html.matchAll(
+        /href="(?:https:\/\/www.warframe.com)?(?:\/en)?(\/patch-notes\/pc\/[\w-]+)"[^>]*>\s*([^<]+)<\/a>/gi,
+      ),
+      (m) => ({
+        url: 'https://www.warframe.com/en' + m[1],
+        title: m[2].trim(),
+      }),
+    ).filter((x) => x.title && !/read patch notes/i.test(x.title))
+    if (!notes.length) throw Error('Patch notes are unavailable.')
+    return [...new Map(notes.map((x) => [x.url, x])).values()].slice(0, 15)
+  }
+  if (path === 'market' || path === 'trades') {
+    if (env.MARKET_ENABLED !== 'true')
+      throw Error('Market lookups are disabled on this deployment.')
+    const items = (await json(market + '/items', 86400)).data.map((x) => [
+      x.i18n.en.name,
+      x.slug,
+      x.maxRank,
+    ])
+    if (path === 'trades') return items
+    const item = items.find((x) => x[0].toLowerCase() === name.toLowerCase())
+    if (!item) throw Error('Choose a listed item or set from Market search.')
+    const platform = q.get('platform') || 'pc'
+    if (!['pc', 'ps4', 'xbox', 'switch'].includes(platform))
+      throw Error('Unknown platform.')
+    const rank = q.get('rank')
+    const suffix = rank && /^\d{1,2}$/.test(rank) ? '?rank=' + rank : ''
+    const r = await remote(
+      market + '/orders/item/' + item[1] + '/top' + suffix,
+      45,
+      {
+        Platform: platform,
+        Crossplay: String(
+          platform !== 'switch' && q.get('crossplay') !== 'false',
+        ),
+      },
+    )
+    const side = q.get('side') === 'buy' ? 'buy' : 'sell'
+    const orders = (await r.json<any>()).data[side]
+      .sort((a, b) => (side === 'buy' ? -1 : 1) * (a.platinum - b.platinum))
+      .slice(0, 3)
+    return { orders, slug: item[1], checked: r.headers.get('x-checked'), side }
+  }
+  const index = await catalog(env)
+  if (path === 'profile') {
+    if (!name || /[/?#]/.test(name) || /^\.+$/.test(name))
+      throw Error('Enter a player name.')
+    const url = status + '/profile/' + encodeURIComponent(name)
+    const p = await json(url, 120)
+    const stats = await json(url + '/stats', 120).catch(() => null)
+    const profile = p.profile || p
+    if (!profile.displayName)
+      throw Error('Profile unavailable. Try the card editor.')
+    return {
+      name: profile.displayName,
+      rank: profile.masteryRank,
+      cards: profileCards(profile, stats || p.stats, index),
+    }
+  }
+  const record = findItems(index, name, path === 'relic' ? 'Relics' : '')[0]
+  if (!name || !record) throw Error('No matching item.')
+  return (await catalog(env, record[2])).find((x) => x.name === record[0])
+}

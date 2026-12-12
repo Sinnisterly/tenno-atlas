@@ -1,6 +1,14 @@
-# Warframe Utility
+# Tenno Atlas
 
 A standalone Warframe reference site with optional Discord commands and channel alerts. The website works without Discord sign-in or a configured server.
+
+## Run locally
+
+Use Node.js 24 or later. Run `npm ci`, then `npm run worker`. Open [Tenno Atlas](http://localhost:8787/) when Wrangler starts. For frontend development, keep the Worker running and start `npm run dev` in another terminal.
+
+Run `npm test` for the logic checks and `npm run build` to refresh the item catalog, check TypeScript, and build the site. See the [setup guide](public/setup.txt) for GitHub Pages, optional Discord setup, and artwork sources.
+
+The site uses a local WFCD item index. Live lookups need internet access. A timer marked with ≈ uses the last known cycle boundary. Profile availability depends on the public API. Use the loadout editor if the service cannot find a player.
 
 ## First release
 

@@ -1,0 +1,8 @@
+{
+  "name": "tenno-atlas",
+  "main": "server/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist", "binding": "ASSETS" },
+  "rules": [{ "type": "Data", "globs": ["**/*.ttf"], "fallthrough": true }],
+  "vars": { "SITE_URL": "http://localhost:5173/", "MARKET_ENABLED": "true" },
+}

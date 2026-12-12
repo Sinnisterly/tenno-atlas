@@ -1,0 +1,31 @@
+Tenno Atlas setup
+
+Local website
+Use Node.js 24 or later. From the project folder, run npm ci, then npm run worker.
+Once Wrangler starts, open http://localhost:8787. For live frontend edits, run npm run dev in another terminal and open http://localhost:5173.
+The catalog comes from @wfcd/items. Run npm update @wfcd/items and rebuild to refresh it.
+
+Website and GitHub Pages
+1. Create a Cloudflare Worker with a unique name in wrangler.jsonc. Set SITE_URL to the full GitHub Pages URL including the trailing slash.
+2. Set MARKET_ENABLED to "false" for public deployments until you have contacted Warframe.market staff. Review https://warframe.market/tos and https://docs.warframe.market/docs/rules/overview/.
+3. Run npm run build and npx wrangler deploy. Copy the public Worker origin, without a trailing slash.
+4. Set VITE_API_URL to that origin in .env.local. Rebuild and deploy the Worker again so its dashboard uses the same production configuration. Publish the contents of dist as the GitHub Pages artifact, including the data folder. Keep secrets out of VITE variables.
+5. Test a fresh URL, an item, a card download, and rotations. The website works without Discord.
+
+Optional Discord app
+1. Create a dedicated application at https://discord.com/developers/applications. Enable server installs with bot and applications.commands. Grant View Channels and Manage Webhooks in the channels where it will post.
+2. Run npx wrangler d1 create tenno-atlas. Add the returned database ID in wrangler.jsonc under a top-level d1_databases array with binding DB and database_name tenno-atlas. Apply npx wrangler d1 execute tenno-atlas --remote --file server/schema.sql.
+3. Add DISCORD_ID (application ID), PUBLIC_KEY (Discord public key), and TEST_GUILD (your test server ID) under vars. Add "triggers": {"crons":["*/5 * * * *"]} at the top level. Set BOT_TOKEN and CLIENT_SECRET separately with npx wrangler secret put BOT_TOKEN and npx wrangler secret put CLIENT_SECRET. Deploy the Worker.
+4. Set the interactions URL to your Worker origin plus /api/interactions and add the OAuth redirect at /auth/callback on the same origin. Use HTTPS. In the shell, set DISCORD_ID, BOT_TOKEN, and TEST_GUILD locally. Run node scripts/register.mjs to register the test server commands. Remove the token from the shell afterward.
+5. Open Discord on the site, install the app, sign in, and choose a server where you have Manage Server. Choose a text channel, preview the test post, send the test, then save. Feeds start off. Review delivery history after the next event.
+6. For a two-server trial use a separate deployment or remove TEST_GUILD from the Worker and register the second server's commands using its ID in the shell. Verify permission checks and isolation before enabling public installs. For global commands omit TEST_GUILD in both places and register again. Remove obsolete server command registrations through the Discord API.
+
+Sources and artwork
+World state and profiles: https://docs.warframestat.us/
+Items and drops: https://github.com/WFCD/warframe-items
+Patch notes: https://www.warframe.com/en/patch-notes
+Market: https://docs.warframe.market/
+Kullervo Prime artwork: https://www.warframe.com/prime-access
+Region and trader images: Warframe Wiki files Plains_of_Eidolon.png, Orb_Vallis.png, CambionDrift.jpg, DuviriLandscape.png and TennoCon2020BaroCropped.png at https://wiki.warframe.com/
+Warframe and its game art belong to Digital Extremes. Tenno Atlas is an independent fan project.
+Card font: Barlow Semi Condensed by Jeremy Tribby, SIL Open Font License, see server/OFL.txt.

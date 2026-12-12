@@ -1,0 +1,592 @@
+import '@fontsource/barlow-semi-condensed/latin-600.css'
+import '@fontsource/barlow-semi-condensed/latin-700.css'
+import '@fontsource/source-sans-3/latin-400.css'
+import '@fontsource/source-sans-3/latin-600.css'
+import './style.css'
+import {
+  Search,
+  Globe2,
+  Sun,
+  Moon,
+  Snowflake,
+  Flame,
+  Wind,
+  Orbit,
+  ArrowUpRight,
+  ArrowRight,
+  Clock3,
+  RefreshCw,
+  Newspaper,
+  ChevronRight,
+  UserRound,
+  Layers,
+  createIcons,
+} from 'lucide'
+import {
+  art,
+  cycles,
+  escape as e,
+  findItems,
+  slots,
+  wiki,
+  cardQuery,
+} from './shared'
+import { admin } from './settings'
+const main = document.querySelector('main')
+const icons = () =>
+  createIcons({
+    icons: {
+      Search,
+      Globe2,
+      Sun,
+      Moon,
+      Snowflake,
+      Flame,
+      Wind,
+      Orbit,
+      ArrowUpRight,
+      ArrowRight,
+      Clock3,
+      RefreshCw,
+      Newspaper,
+      ChevronRight,
+      UserRound,
+      Layers,
+    },
+  })
+const icon = (name: string) => '<i data-lucide="' + name + '"></i>'
+const base = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
+export async function api(path, options = {}) {
+  const r = await fetch(base + '/api/' + path, options)
+  if (!r.headers.get('content-type')?.includes('json'))
+    throw Error('The lookup service is unavailable.')
+  const data = await r.json()
+  if (!r.ok) throw Error(data.error || 'Request failed.')
+  return data
+}
+const $ = (selector: string) => document.querySelector<any>(selector)
+const link = (page, q = '') =>
+  '#' + page + (q ? '?q=' + encodeURIComponent(q) : '')
+const empty = (s) => '<p class="empty">' + e(s) + '</p>'
+const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : 'Unknown')
+let index = [],
+  trades = [],
+  page = '',
+  query = '',
+  version = 0
+let params = new URLSearchParams()
+const pages = {
+  home: 'Overview',
+  items: 'Items',
+  relic: 'Relics',
+  market: 'Market',
+  profile: 'Profiles',
+  updates: 'Patch notes',
+}
+const fromForm = (form) => new URLSearchParams(new FormData(form) as any)
+const searchBox = (hint = 'Search items, relics, mods...') =>
+  `<form id="search" autocomplete="off">${icon('search')}<input aria-label="Search" name="q" placeholder="${hint}" value="${e(query)}" required maxlength="110"><button title="Search" aria-label="Search">${icon('arrow-right')}</button><div id="suggest"></div></form>`
+function wireSearch() {
+  const form = $('#search')
+  if (!form) return
+  const input = form.elements.q
+  const target = ['profile', 'market', 'wiki', 'relic'].includes(page)
+    ? page
+    : 'items'
+  input.oninput = () => {
+    const q = input.value.trim()
+    const list = target === 'market' ? trades : index
+    $('#suggest').innerHTML =
+      !q || ['profile', 'wiki'].includes(target)
+        ? ''
+        : findItems(list, q, target === 'relic' ? 'Relics' : '')
+            .slice(0, 6)
+            .map(
+              ([name, type]) =>
+                `<a href="${link(target, name)}">${e(name)}<small>${target === 'market' ? 'Market' : type}</small></a>`,
+            )
+            .join('')
+  }
+  input.onfocus = input.oninput
+  form.onsubmit = (event) => {
+    event.preventDefault()
+    $('#suggest').innerHTML = ''
+    location.hash = link(target, input.value.trim())
+  }
+}
+document.addEventListener('click', (ev) => {
+  if ($('#suggest') && !$('#search').contains(ev.target))
+    $('#suggest').innerHTML = ''
+})
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape' && $('#suggest')) $('#suggest').innerHTML = ''
+})
+function remaining(date) {
+  const s = Math.max(0, Math.floor((Date.parse(date) - Date.now()) / 1000))
+  if (!s) return 'Refreshing'
+  const h = Math.floor(s / 3600)
+  return (
+    (h ? h + 'h ' : '') +
+    String(Math.floor(s / 60) % 60).padStart(2, '0') +
+    'm ' +
+    String(s % 60).padStart(2, '0') +
+    's'
+  )
+}
+const timer = (d) => '<time datetime="' + e(d) + '">' + remaining(d) + '</time>'
+setInterval(
+  () =>
+    document
+      .querySelectorAll('time')
+      .forEach((t) => (t.textContent = remaining(t.dateTime))),
+  1000,
+)
+const section = (symbol, title, more = '') =>
+  `<div class="heading"><h2>${icon(symbol)}${title}</h2>${more}</div>`
+function home() {
+  return `<div class="hero"><div class="wrap"><h1>Search the Origin System</h1>${searchBox()}<div class="popular">Popular ${['Wisp Prime', 'Galvanized Chamber', 'Axi A1'].map((x) => `<a href="${link('items', x)}">${x}</a>`).join('')}</div></div></div><div class="wrap" id="world">${empty('Loading world cycles...')}</div>`
+}
+let tier = 'All tiers'
+async function world() {
+  const host = $('#world')
+  if (!host) return
+  try {
+    const data = await api('world')
+    if (!host.isConnected) return
+    const baro = data.voidTrader
+    const live =
+      Date.parse(baro.activation) <= Date.now() &&
+      Date.parse(baro.expiry) > Date.now()
+    const fissures = data.fissures
+      .filter((x) => Date.parse(x.expiry) > Date.now())
+      .sort((a, b) => a.tierNum - b.tierNum || a.expiry.localeCompare(b.expiry))
+    const more = page === 'rotations'
+    const sections = cycles
+      .map(([key, label, image], i) => {
+        const c = data[key]
+        const symbol =
+          {
+            day: 'sun',
+            night: 'moon',
+            cold: 'snowflake',
+            warm: 'sun',
+            fass: 'flame',
+            vome: 'moon',
+          }[c?.state] || 'wind'
+        return `<a href="#rotations?cycle=${key}" class="cycle c${i}" style="background-image:linear-gradient(0deg,#080b10f5,transparent 100%),url('./${image}')"><h3>${label}</h3><div><span>${icon(symbol)}${e(cap(c?.state))}</span>${c?.expiry ? '<strong>' + (c.estimated ? '≈ ' : '') + timer(c.expiry) + '</strong>' : ''}</div></a>`
+      })
+      .join('')
+    const weekly = [
+      ['Archon Hunt', data.archonHunt?.boss],
+      ['Sortie', data.sortie?.boss],
+      ['Steel Path Honors', data.steelPath?.currentReward?.name],
+      ...(data.duviriCycle?.choices || []).map((x) => [
+        'Circuit · ' + cap(x.category),
+        x.choices.join(', '),
+      ]),
+    ]
+    host.innerHTML =
+      section(
+        'globe-2',
+        'World cycles',
+        '<button class="subtle" id="refresh">' +
+          icon('refresh-cw') +
+          ' Source ' +
+          new Date(data.timestamp).toLocaleTimeString([], {
+            hour: 'numeric',
+            minute: '2-digit',
+          }) +
+          '</button>',
+      ) +
+      `<div class="cycles">${sections}</div>
+ ${params.get('cycle') ? '<p><a class="gold" href="' + wiki(cycles.find((c) => c[0] === params.get('cycle'))?.[1] || 'Open World') + '">Open region guide ↗</a></p>' : ''}
+ <div class="columns"><div>${section('orbit', 'Void fissures', '<select aria-label="Filter fissure tier" id="tier">' + ['All tiers', ...new Set(fissures.map((x) => x.tier))].map((x) => '<option ' + (x === tier ? 'selected' : '') + '>' + e(x) + '</option>').join('') + '</select>')}
+ <div class="panel" id="missions"></div>${more ? '' : '<a class="more" href="#rotations">All rotations ' + icon('arrow-right') + '</a>'}</div>
+ <div>${section('clock-3', 'Void Trader')}<a href="${wiki("Baro Ki'Teer")}" class="baro panel"><h3>Baro Ki'Teer</h3><p>${e(baro.location)}</p><small>${live ? 'Departs' : 'Arrives'} in</small>${timer(live ? baro.expiry : baro.activation)}</a>
+ ${section('layers', 'Current rotations')}<div class="panel">${weekly
+   .slice(0, more ? weekly.length : 3)
+   .map(
+     ([name, value]) =>
+       '<div class="row"><span>' +
+       e(name) +
+       '</span><b>' +
+       e(value || 'Unavailable') +
+       '</b></div>',
+   )
+   .join('')}</div></div></div>
+ ${more ? section('moon', 'Nightwave') + '<div class="panel">' + (data.nightwave?.activeChallenges || []).map((x) => '<div class="row">' + e(x.desc) + '<b>' + e(x.reputation) + ' standing</b></div>').join('') + '</div>' : ''}`
+    function show() {
+      const rows = fissures.filter(
+        (x) => tier === 'All tiers' || x.tier === tier,
+      )
+      $('#missions').innerHTML =
+        rows
+          .slice(0, more ? rows.length : 6)
+          .map(
+            (x) =>
+              `<div class="mission"><span class="tier t${x.tierNum}"><i></i>${e(x.tier)}</span><span>${e(x.node)}<small>${x.isHard ? 'Steel Path' : x.isStorm ? 'Void Storm' : e(x.enemy)}</small></span><span>${e(x.missionType)}</span>${timer(x.expiry)}</div>`,
+          )
+          .join('') || empty('No active fissures for this tier.')
+    }
+    $('#tier').onchange = (ev) => {
+      tier = ev.target.value
+      show()
+    }
+    $('#refresh').onclick = world
+    show()
+    icons()
+  } catch (err) {
+    host.innerHTML = empty(err.message) + '<button id="retry">Retry</button>'
+    host.querySelector('button').onclick = world
+  }
+}
+setInterval(() => {
+  if (!document.hidden) world()
+}, 60000)
+function itemLinks(rows) {
+  return (
+    '<div class="panel">' +
+    rows
+      .map(
+        ([name, type]) =>
+          `<a class="row" href="${link('items', name)}"><b>${e(name)}</b><span>${e(type)} ${icon('chevron-right')}</span></a>`,
+      )
+      .join('') +
+    '</div>'
+  )
+}
+async function items() {
+  const matches = findItems(index, query, page === 'relic' ? 'Relics' : '')
+  if (
+    !query ||
+    !matches.length ||
+    (matches[0][0].toLowerCase() !== query.toLowerCase() && matches.length > 1)
+  ) {
+    if (!matches.length)
+      return (
+        empty('No matching items.') +
+        '<a class="gold" href="' +
+        wiki(query) +
+        '">Search the wiki ↗</a>'
+      )
+    return itemLinks(
+      query
+        ? matches.slice(0, 60)
+        : index
+            .filter((x) => x[1] === (page === 'relic' ? 'Relics' : 'Warframes'))
+            .slice(0, 24),
+    )
+  }
+  const row = matches[0]
+  const record = (
+    await (await fetch('./data/' + row[2] + '.json')).json()
+  ).find((x) => x.name === row[0])
+  const { name, info, parts, parent, image, ducats, drops, rewards, category } =
+    record
+  const refinements = ['Intact', 'Exceptional', 'Flawless', 'Radiant']
+  const root = name.replace(/ (Intact|Exceptional|Flawless|Radiant)$/, '')
+  const market =
+    category === 'Warframes' && name.endsWith(' Prime') ? name + ' Set' : name
+  return `<div class="panel detail"><img src="${art(image)}" alt=""><div><small>${category}${ducats ? ' · ' + ducats + ' Ducats' : ''}</small><h2>${e(name)}</h2><p>${e(info)}</p><div class="actions"><a href="${link('market', market)}">Market</a><a href="${wiki(parent || name)}">Wiki ↗</a>${parent ? '<a href="' + link('items', parent) + '">' + e(parent) + '</a>' : ''}</div></div></div>
+ ${parts.length ? section('layers', 'Components') + itemLinks(parts.map((n) => [n, 'Drops'])) : ''}
+ ${rewards.length ? section('layers', 'Relic rewards') + '<div class="actions">' + refinements.map((r) => '<a href="' + link('relic', root + ' ' + r) + '">' + r + '</a>').join('') + '</div>' + itemLinks(rewards.map(([n, ch]) => [n, ch + '%'])) : ''}
+ ${section('orbit', 'Drop locations')}${
+   drops.length
+     ? '<div class="panel">' +
+       drops
+         .map(([location, ch]) => {
+           const m = location.match(/^(.+) Relic(?: \((.+)\))?$/)
+           return (
+             '<div class="row">' +
+             (m
+               ? '<a class="gold" href="' +
+                 link('relic', m[1] + ' ' + (m[2] || 'Intact')) +
+                 '">' +
+                 e(location) +
+                 '</a>'
+               : e(location)) +
+             '<b>' +
+             e(ch) +
+             '%</b></div>'
+           )
+         })
+         .join('') +
+       '</div>'
+     : empty(
+         parts.length
+           ? 'Choose a component to see its drop locations.'
+           : 'No drop locations listed. Check the wiki for acquisition details.',
+       )
+ }`
+}
+async function market() {
+  if (!trades.length) {
+    trades = await api('trades')
+    if (document.activeElement === $('#search input'))
+      $('#search input').oninput()
+  }
+  if (!query) return empty('Search by item, part, or set name.')
+  const possible = findItems(trades, query)
+  if (!possible.length)
+    return empty('No matching listings in the Market catalog.')
+  if (possible[0][0].toLowerCase() !== query.toLowerCase())
+    return (
+      '<div class="panel">' +
+      possible
+        .slice(0, 30)
+        .map(
+          (x) =>
+            '<a class="row" href="' +
+            link('market', x[0]) +
+            '">' +
+            e(x[0]) +
+            '</a>',
+        )
+        .join('') +
+      '</div>'
+    )
+  const select = (key, opts) =>
+    '<select aria-label="' +
+    key +
+    '" name="' +
+    key +
+    '">' +
+    Object.entries(opts)
+      .map(
+        ([v, t]) =>
+          '<option value="' +
+          v +
+          '" ' +
+          (params.get(key) === v ? 'selected' : '') +
+          '>' +
+          t +
+          '</option>',
+      )
+      .join('') +
+    '</select>'
+  const filters =
+    '<form id="filters" class="actions">' +
+    select('side', { sell: 'Sellers', buy: 'Buyers' }) +
+    select('platform', {
+      pc: 'PC',
+      ps4: 'PlayStation',
+      xbox: 'Xbox',
+      switch: 'Switch',
+    }) +
+    select('crossplay', { true: 'Crossplay', false: 'Same platform' }) +
+    (possible[0][2]
+      ? '<input type="number" min="0" max="' +
+        possible[0][2] +
+        '" name="rank" aria-label="Rank" placeholder="Rank" value="' +
+        e(params.get('rank')) +
+        '">'
+      : '') +
+    '<button>Apply</button></form>'
+  let result
+  try {
+    result = await api('market?' + params)
+  } catch (err) {
+    return filters + empty(err.message)
+  }
+  return (
+    filters +
+    '<div class="panel">' +
+    (result.orders
+      .map(
+        (o) =>
+          `<div class="row"><b>${o.platinum} platinum${o.perTrade > 1 ? ' for ' + o.perTrade : ''}</b><span>${e(o.user.ingameName)} · ${e(o.user.status)}</span><span>Qty ${o.quantity}${o.rank != null ? ' · Rank ' + o.rank : ''}</span></div>`,
+      )
+      .join('') || empty('No matching online listings.')) +
+    '</div><p>Checked ' +
+    new Date(result.checked).toLocaleTimeString() +
+    ' · <a class="gold" href="https://warframe.market/items/' +
+    e(result.slug) +
+    '">Open on Warframe.market ↗</a></p>'
+  )
+}
+function cardView(card) {
+  const q = cardQuery(card)
+  return `<img class="card" src="${base}/api/card?${e(q)}" alt="${e([card.name, ...card.gear].join(', '))}"><div class="actions"><button id="download">Download PNG</button><button id="copy">Copy card link</button></div>`
+}
+async function profiles() {
+  if (params.has('card')) return cardView(JSON.parse(params.get('card')))
+  let result = ''
+  if (query) {
+    try {
+      const p = await api('profile?' + params)
+      result =
+        '<h2>' +
+        e(p.name) +
+        (p.rank != null ? ' · MR ' + e(p.rank) : '') +
+        '</h2>' +
+        p.cards
+          .map(
+            (c) =>
+              '<a class="more" href="#profile?' +
+              e(cardQuery(c)) +
+              '">' +
+              e(c.mode) +
+              ' →</a>',
+          )
+          .join('') +
+        (p.cards.length ? '' : empty('No equipment data returned.'))
+    } catch (err) {
+      result = empty(err.message + ' You can still create a card below.')
+    }
+  }
+  return (
+    result +
+    section('user-round', 'Build a loadout card') +
+    `<form id="editor" class="panel editor"><label>Player name<input name="name" maxlength="36" required value="${e(query)}"></label><label>Mastery Rank<input type="number" name="rank" min="0" max="99" placeholder="Optional"></label>
+ ${slots
+   .map(
+     (type, i) =>
+       '<label>' +
+       (i ? type : 'Warframe') +
+       '<input name="' +
+       type +
+       '" list="' +
+       type +
+       '" maxlength="65" ' +
+       (!i ? 'required' : '') +
+       '><datalist id="' +
+       type +
+       '">' +
+       index
+         .filter((x) => x[1] === type)
+         .map((x) => '<option value="' + e(x[0]) + '"></option>')
+         .join('') +
+       '</datalist></label>',
+   )
+   .join('')}<button>Preview card</button></form>`
+  )
+}
+async function route() {
+  const id = ++version
+  const [path, qs] = location.hash.slice(1).split('?')
+  page = path || 'home'
+  params = new URLSearchParams(qs)
+  query = params.get('q') || ''
+  $('nav').innerHTML = Object.entries(pages)
+    .map(
+      ([key, label]) =>
+        '<a class="' +
+        (page === key ? 'active' : '') +
+        '" href="#' +
+        key +
+        '">' +
+        label +
+        '</a>',
+    )
+    .join('')
+  const title =
+    pages[page] ||
+    {
+      wiki: 'Wiki search',
+      rotations: 'Live rotations',
+      discord: 'Discord',
+      admin: 'Server settings',
+    }[page] ||
+    'Search'
+  const search = ['items', 'market', 'relic', 'profile', 'wiki'].includes(page)
+  main.innerHTML =
+    page === 'home'
+      ? home()
+      : `<div class="wrap inner"><h1>${title}</h1>${search ? searchBox({ profile: 'Enter a player name', market: 'Find an item or set', wiki: 'Search the Warframe Wiki', relic: 'Find a relic' }[page]) : ''}<div id="results">${empty('Loading...')}</div></div>`
+  wireSearch()
+  icons()
+  window.scrollTo(0, 0)
+  if (page === 'home') return world()
+  const host = $('#results')
+  try {
+    let content = ''
+    if (page === 'rotations') {
+      host.id = 'world'
+      return world()
+    } else if (page === 'profile') content = await profiles()
+    else if (page === 'market') content = await market()
+    else if (page === 'wiki')
+      content = query
+        ? '<a class="more" href="' +
+          wiki(query) +
+          '">Search the Warframe Wiki for ' +
+          e(query) +
+          ' ↗</a>'
+        : ''
+    else if (page === 'updates')
+      content =
+        '<div class="panel">' +
+        (await api('updates'))
+          .map(
+            (x) =>
+              '<a class="row" href="' +
+              e(x.url) +
+              '">' +
+              e(x.title) +
+              icon('arrow-up-right') +
+              '</a>',
+          )
+          .join('') +
+        '</div>'
+    else if (page === 'discord' || page === 'admin')
+      return await admin(host, base, api)
+    else content = await items()
+    if (id !== version) return
+    host.innerHTML = content
+    icons()
+    if ($('#filters'))
+      $('#filters').onsubmit = (ev) => {
+        ev.preventDefault()
+        const p = fromForm(ev.target)
+        if (p.get('platform') === 'switch') p.set('crossplay', 'false')
+        p.set('q', query)
+        location.hash = '#market?' + p
+      }
+    if ($('#editor'))
+      $('#editor').onsubmit = (ev) => {
+        ev.preventDefault()
+        const p = fromForm(ev.target)
+        location.hash =
+          '#profile?' +
+          cardQuery({
+            name: p.get('name'),
+            rank: p.get('rank'),
+            gear: slots.map((s) => p.get(s)),
+            mode: 'Player-selected loadout',
+          })
+      }
+    if ($('#copy'))
+      $('#copy').onclick = async () => {
+        await navigator.clipboard.writeText(location.href)
+        $('#copy').textContent = 'Link copied'
+      }
+    if ($('#download'))
+      $('#download').onclick = async () => {
+        const response = await fetch($('.card').src)
+        if (!response.ok) {
+          $('#download').textContent = 'Card unavailable'
+          return
+        }
+        const a = document.createElement('a')
+        a.href = URL.createObjectURL(await response.blob())
+        a.download = 'tenno-atlas.png'
+        a.click()
+        setTimeout(() => URL.revokeObjectURL(a.href), 10000)
+      }
+  } catch (err) {
+    host.innerHTML = empty(err.message)
+  }
+}
+fetch('./data/index.json')
+  .then((r) => r.json())
+  .then((data) => {
+    index = data
+    route()
+    window.onhashchange = route
+  })
+  .catch(
+    () =>
+      (main.innerHTML = empty(
+        'The item catalog could not load. Refresh to try again.',
+      )),
+  )
