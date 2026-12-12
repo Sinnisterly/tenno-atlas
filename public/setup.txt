@@ -21,6 +21,8 @@ Optional Discord app
 6. For a two-server trial use a separate deployment or remove TEST_GUILD from the Worker and register the second server's commands using its ID in the shell. Verify permission checks and isolation before enabling public installs. For global commands omit TEST_GUILD in both places and register again. Remove obsolete server command registrations through the Discord API.
 
 Sources and artwork
+
+Mastery Rank icons come from https://wiki.warframe.com/w/Mastery_Rank and belong to Digital Extremes.
 World state and profiles: https://docs.warframestat.us/
 Items and drops: https://github.com/WFCD/warframe-items
 Patch notes: https://www.warframe.com/en/patch-notes
