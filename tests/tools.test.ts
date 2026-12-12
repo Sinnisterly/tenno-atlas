@@ -1,11 +1,25 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { findItems, findLogin, profileCards } from '../src/shared.ts'
+import {
+  findItems,
+  findLogin,
+  profileCards,
+  playerCards,
+} from '../src/shared.ts'
 test('Only use the latest explicit Warframe login', () => {
   const id = 'a'.repeat(24)
   assert.equal(findLogin('Squad member (' + id + ')'), undefined)
   assert.equal(findLogin('Logged in Player (short)'), undefined)
-  assert.deepEqual(findLogin('Logged in First (' + 'b'.repeat(24) + ')\r\nSys [Info]: Logged in Second (' + id + ')'), { name: 'Second', id })
+  assert.deepEqual(
+    findLogin(
+      'Logged in First (' +
+        'b'.repeat(24) +
+        ')\r\nSys [Info]: Logged in Second (' +
+        id +
+        ')',
+    ),
+    { name: 'Second', id },
+  )
 })
 import { advanceCycles } from '../server/cycles.ts'
 import { events } from '../server/events.ts'
@@ -69,4 +83,39 @@ test('Weekly recap waits for matching fresh challenges', () => {
     desc: 'Weekly',
   })
   assert.equal(events(config, world, [], now).length, 1)
+})
+
+test('Profile snapshots keep equipped appearance separate from historical usage', () => {
+  const index = [
+    ['Mag', 'Warframes', 0, '', 'mag'],
+    ['Volt', 'Warframes', 0, '', 'volt'],
+  ]
+  const profile = {
+    displayName: 'Pilot',
+    masteryRank: 12,
+    loadout: { suits: [{ uniqueName: 'mag' }] },
+  }
+  const cards = playerCards(
+    profile,
+    {
+      TimePlayedSec: 300,
+      Weapons: [
+        { type: 'volt', equipTime: 230, kills: 45 },
+        { type: 'mag', equipTime: 70, kills: 0 },
+      ],
+    },
+    { pricol: { t0: -13994 }, Skins: ['helmet', 'helmet'] },
+    index,
+    [['helmet', 'Mag Helmet', 'helmet.png']],
+  )
+  assert.deepEqual(
+    cards.map((c) => c.mode),
+    ['Current loadout', 'Most used', 'Fashion', 'Career'],
+  )
+  assert.equal(cards[0].colors[0], '#ffc956')
+  assert.equal(cards[0].kills[0], 0)
+  assert.equal(cards[1].colors, undefined)
+  assert.equal(cards[1].gear[0], 'Volt')
+  assert.deepEqual(cards[2].cosmetics, ['Mag Helmet'])
+  assert.equal(cards[3].totals[0], 300)
 })

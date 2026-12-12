@@ -1,6 +1,8 @@
 export const slots = ['Warframes', 'Primary', 'Secondary', 'Melee']
 export function findLogin(text: string) {
-  const records = text.matchAll(/\bLogged in[ \t]+([^\r\n(]{1,64}?)\s*\(([a-f\d]{24})\)/gi)
+  const records = text.matchAll(
+    /\bLogged in[ \t]+([^\r\n(]{1,64}?)\s*\(([a-f\d]{24})\)/gi,
+  )
   let last: { name: string; id: string } | undefined
   for (const match of records) {
     last = { name: match[1].trim(), id: match[2] }
@@ -74,4 +76,74 @@ export function profileCards(profile, stats, index) {
 }
 export function cardQuery(card) {
   return new URLSearchParams({ card: JSON.stringify(card) }).toString()
+}
+
+export function playerCards(profile, stats, appearance, index, cosmetics) {
+  const weapons = (stats?.Weapons || []).map((w) => ({
+    uniqueName: w.type,
+    equipTime: w.equipTime,
+    kills: w.kills,
+  }))
+  const cards: any[] = profileCards(profile, { weapons }, index)
+  const current = cards.find((card) => card.mode === 'Current loadout')
+  const most = cards.find((card) => card.mode === 'Most used')
+  const usage = new Map(weapons.map((w) => [w.uniqueName, w]))
+  for (const card of cards) {
+    const items = card.gear.map((name, i) =>
+      usage.get(index.find((x) => x[0] === name && x[1] === slots[i])?.[4]),
+    )
+    card.times = items.map((w) =>
+      w?.equipTime == null ? null : Math.floor(w.equipTime),
+    )
+    card.kills = items.map((w) => w?.kills ?? null)
+  }
+  if (current && appearance) {
+    const names = new Map(cosmetics.map((x) => [x[0], x[1]]))
+    const skins = appearance.Skins || []
+    current.skin = names.get(skins[7])
+    current.colors = ['t0', 't1', 't2', 't3', 'm0', 'm1', 'en', 'e1'].map(
+      (key) => {
+        const value = appearance.pricol?.[key]
+        return Number.isInteger(value)
+          ? '#' + (value & 0xffffff).toString(16).padStart(6, '0')
+          : null
+      },
+    )
+    if (!current.colors[7]) current.colors.pop()
+    const pieces = [
+      ...new Set(
+        skins
+          .filter((id, i) => id && i !== 7)
+          .map((id) => names.get(id))
+          .filter(Boolean),
+      ),
+    ].slice(0, 9)
+    current.cosmetics = pieces.slice(0, 3)
+    cards.push({
+      ...current,
+      mode: 'Fashion',
+      cosmetics: pieces,
+      gear: [current.gear[0], null, null, null],
+    })
+  }
+  if (stats?.TimePlayedSec != null) {
+    cards.push({
+      name: profile.displayName,
+      rank: profile.masteryRank,
+      checked: most?.checked || current?.checked || new Date().toISOString(),
+      mode: 'Career',
+      gear: most?.gear || [null, null, null, null],
+      times: most?.times,
+      totals: [
+        Math.floor(stats.TimePlayedSec),
+        stats.MissionsCompleted,
+        stats.CiphersSolved,
+        stats.MeleeKills,
+        stats.FishCount,
+        stats.ReviveCount,
+        stats.Deaths,
+      ],
+    })
+  }
+  return cards
 }

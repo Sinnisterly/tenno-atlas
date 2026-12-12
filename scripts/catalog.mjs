@@ -53,3 +53,8 @@ buckets.forEach((data, i) =>
 )
 writeFileSync(out + 'index.json', JSON.stringify(index))
 console.log(index.length + ' catalog entries')
+
+const cosmetics = [...read('Skins'), ...read('Sigils')]
+  .filter((item) => item.imageName && item.name)
+  .map((item) => [item.uniqueName, item.name, item.imageName])
+writeFileSync(out + 'cosmetics.json', JSON.stringify(cosmetics))

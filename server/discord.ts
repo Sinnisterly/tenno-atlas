@@ -59,13 +59,13 @@ async function command(payload, env, origin) {
   const data = await lookup(key === 'rotations' ? 'world' : key, options, env)
   if (key === 'profile') {
     const c =
-      data.cards.find((c) => c.mode === options.get('view')) || data.cards[0]
+      options.has('view') ? data.cards.find((c) => c.mode === options.get('view')) : data.cards[0]
     return message(
       data.name,
       (data.rank != null ? 'MR ' + data.rank + '\n' : '') +
         (c
           ? c.mode + '\n' + c.gear.filter(Boolean).join(' · ')
-          : 'No equipment returned.'),
+          : 'This profile view is unavailable.'),
       c ? env.SITE_URL + '#profile?' + cardQuery(c) : url,
       config,
       c ? origin + '/api/card?' + cardQuery(c) : '',

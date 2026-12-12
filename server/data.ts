@@ -1,5 +1,5 @@
 import { advanceCycles } from './cycles'
-import { profileCards, findItems } from '../src/shared'
+import { profileCards, findItems, playerCards } from '../src/shared'
 export async function catalog(env, file = 'index') {
   return (
     await env.ASSETS.fetch('https://assets.local/data/' + file + '.json')
@@ -114,11 +114,14 @@ export async function lookup(path, q, env) {
   if (path === 'profile') {
     if (/^[a-f\d]{24}$/i.test(name)) {
       const payload = await json(
-        'https://api.warframe.com/cdn/getProfileViewingData.php?playerId=' + name,
+        'https://api.warframe.com/cdn/getProfileViewingData.php?playerId=' +
+          name,
         300,
       )
       const player = payload.Results?.[0]
-      if (!player?.DisplayName) throw Error('No PC profile found for that account ID.')
+      if (!player?.DisplayName)
+        throw Error('No PC profile found for that account ID.')
+      let appearance
       const equipment = Object.entries({
         suits: ['Suits', 's'],
         primary: ['LongGuns', 'l'],
@@ -126,9 +129,13 @@ export async function lookup(path, q, env) {
         melee: ['Melee', 'm'],
       }).map(([slot, [group, key]]) => {
         const id = player.LoadOutPreset?.[key]?.ItemId?.$oid
-        const item = id && player.LoadOutInventory?.[group]?.find(
-          (entry) => entry.ItemId?.$oid === id,
-        )
+        const item =
+          id &&
+          player.LoadOutInventory?.[group]?.find(
+            (entry) => entry.ItemId?.$oid === id,
+          )
+        if (slot === 'suits')
+          appearance = item?.Configs?.[player.LoadOutPreset[key].cus ?? 0]
         return [slot, item ? [{ uniqueName: item.ItemType }] : []]
       })
       const profile = {
@@ -136,14 +143,16 @@ export async function lookup(path, q, env) {
         masteryRank: player.PlayerLevel,
         loadout: Object.fromEntries(equipment),
       }
-      const weapons = (payload.Stats?.Weapons || []).map((entry) => ({
-        uniqueName: entry.type,
-        equipTime: entry.equipTime,
-      }))
       return {
         name: profile.displayName,
         rank: profile.masteryRank,
-        cards: profileCards(profile, { weapons }, index),
+        cards: playerCards(
+          profile,
+          payload.Stats,
+          appearance,
+          index,
+          await catalog(env, 'cosmetics'),
+        ),
       }
     }
     if (!name || /[/?]/.test(name) || /^\.+$/.test(name))

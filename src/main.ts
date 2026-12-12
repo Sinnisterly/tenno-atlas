@@ -407,7 +407,56 @@ async function market() {
 }
 function cardView(card) {
   const q = cardQuery(card)
-  return `<img class="card" src="${base}/api/card?${e(q)}" alt="${e([card.name, ...card.gear].join(', '))}"><div class="actions"><button id="download">Download PNG</button><button id="copy">Copy card link</button></div>`
+  const photo = card.mode === 'Fashion' ? `<details class="login-help"><summary>Use a screenshot for this PNG</summary>
+    <p>Choose a centered screenshot. It stays on this device. Shared links use the standard artwork.</p>
+    <input type="file" id="photo" aria-label="Warframe screenshot" accept="image/png,image/jpeg,image/webp">
+    <button id="restore">Restore artwork</button><p role="status" id="photo-status"></p></details>` : ''
+  return `<img crossorigin="anonymous" class="card" src="${base}/api/card?${e(q)}" alt="${e([card.name, card.mode, ...card.gear].filter(Boolean).join(', '))}"><div class="actions"><button id="download">Download PNG</button><button id="copy">Copy card link</button></div>${photo}`
+}
+function wirePhoto() {
+  const input = $('#photo') as HTMLInputElement
+  const card = $('.card') as HTMLImageElement
+  const original = card.src
+  const status = $('#photo-status')
+  $('#restore').onclick = () => {
+    input.value = ''
+    card.src = original
+    status.textContent = ''
+  }
+  input.onchange = async () => {
+    const file = input.files?.[0]
+    if (!file) return
+    const artwork = new Image()
+    artwork.crossOrigin = 'anonymous'
+    artwork.src = original
+    try {
+      await artwork.decode()
+      const photo = await createImageBitmap(file)
+      try {
+        if (input.files?.[0] !== file) return
+        const canvas = document.createElement('canvas')
+        canvas.width = 1200
+        canvas.height = 630
+        const ctx = canvas.getContext('2d')
+        ctx.drawImage(artwork,0,0)
+        const scale = Math.max(540/photo.width,330/photo.height)
+        const w = photo.width * scale, h = photo.height * scale
+        ctx.beginPath()
+        ctx.moveTo(0,0)
+        ctx.lineTo(539,0)
+        ctx.lineTo(502,330)
+        ctx.lineTo(0,330)
+        ctx.clip()
+        ctx.drawImage(photo,(540-w)/2,(330-h)/2,w,h)
+        card.src = canvas.toDataURL('image/png')
+        status.textContent = 'Screenshot applied to the PNG.'
+      } finally {
+        photo.close()
+      }
+    } catch {
+      status.textContent = 'Could not apply the screenshot. Try a PNG or JPEG.'
+    }
+  }
 }
 async function profiles() {
   if (params.has('card')) return cardView(JSON.parse(params.get('card')))
@@ -591,6 +640,7 @@ async function route() {
             mode: 'Player-selected loadout',
           })
       }
+    if ($('#photo')) wirePhoto()
     if ($('#copy'))
       $('#copy').onclick = async () => {
         await navigator.clipboard.writeText(location.href)

@@ -32,11 +32,19 @@ export default {
           card.gear.some(
             (x) => x != null && (typeof x !== 'string' || x.length > 80),
           ) ||
-          JSON.stringify(card).length > 700
+          JSON.stringify(card).length > 1500
         )
           throw Error('Invalid card.')
         return new Response(
-          new Uint8Array(await render(card, await catalog(env))).buffer,
+          new Uint8Array(
+            await render(
+              card,
+              await catalog(env),
+              card.cosmetics || card.skin
+                ? await catalog(env, 'cosmetics')
+                : [],
+            ),
+          ).buffer,
           {
             headers: {
               ...headers,

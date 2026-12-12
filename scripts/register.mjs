@@ -18,10 +18,12 @@ const commands = [
     'profile',
     'Look up a public player profile',
     [
-      option('username', 'Player name', true),
-      option('view', 'Equipment view', false, [
+      option('username', 'Player name or PC account ID', true),
+      option('view', 'Profile card', false, [
         ['Current', 'Current loadout'],
         ['Most used', 'Most used'],
+        ['Fashion', 'Fashion'],
+        ['Career', 'Career'],
       ]),
     ],
   ],
