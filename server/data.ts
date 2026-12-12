@@ -1,3 +1,4 @@
+import { profileUrl, readProfile } from '../src/direct-profile.ts'
 import { advanceCycles } from './cycles.ts'
 import { highlight } from './notes.ts'
 import { findItems, playerCards } from '../src/shared.ts'
@@ -204,70 +205,44 @@ export async function lookup(path, q, env) {
   }
   const index = await catalog(env, path === 'profile' ? 'gear' : 'index')
   if (path === 'profile') {
-    if (env.PROFILE_SOURCE !== 'wfcd' && /^[a-f\d]{24}$/i.test(name)) {
-      const payload = await json(
-        'https://api.warframe.com/cdn/getProfileViewingData.php?playerId=' +
-          name,
-        300,
-      )
-      const player = payload.Results?.[0]
-      if (!player?.DisplayName)
-        throw Error('No PC profile found for that account ID.')
-      let appearance
-      const equipment = Object.entries({
-        suits: ['Suits', 's'],
-        primary: ['LongGuns', 'l'],
-        secondary: ['Pistols', 'p'],
-        melee: ['Melee', 'm'],
-      }).map(([slot, [group, key]]) => {
-        const id = player.LoadOutPreset?.[key]?.ItemId?.$oid
-        const item =
-          id &&
-          player.LoadOutInventory?.[group]?.find(
-            (entry) => entry.ItemId?.$oid === id,
-          )
-        if (slot === 'suits')
-          appearance = item?.Configs?.[player.LoadOutPreset[key].cus ?? 0]
-        return [slot, item ? [{ uniqueName: item.ItemType }] : []]
-      })
-      const profile = {
-        displayName: player.DisplayName.replace(/[\uE000-\uF8FF]+$/u, ''),
-        masteryRank: player.PlayerLevel,
-        loadout: Object.fromEntries(equipment),
-      }
-      return {
-        name: profile.displayName,
-        rank: profile.masteryRank,
-        cards: playerCards(
-          profile,
-          payload.Stats,
-          appearance,
-          index,
-          await catalog(env, 'cosmetics'),
-        ),
-      }
-    }
     if (!name || /[/?]/.test(name) || /^\.+$/.test(name))
       throw Error('Enter a player name.')
-    const url = status + '/profile/' + encodeURIComponent(name)
-    const p = await json(url, 120)
-    const stats = await json(url + '/stats', 120).catch(() => null)
-    const profile = p.profile || p
-    if (!profile.displayName)
-      throw Error('Profile unavailable. Try the card editor.')
-    return {
-      name: profile.displayName,
-      rank: profile.masteryRank,
-      cards: playerCards(
-        profile,
-        stats || p.stats,
-        communityAppearance(profile),
-        index,
-        await catalog(env, 'cosmetics'),
-      ),
+    const accountId = /^[a-f\d]{24}$/i.test(name)
+    if (!accountId || env.PROFILE_SOURCE === 'wfcd') {
+      try {
+        return await communityProfile(name, index, env)
+      } catch (error) {
+        if (!accountId) throw error
+      }
     }
+    return directProfile(name, index, env)
   }
   const record = findItems(index, name, path === 'relic' ? 'Relics' : '')[0]
   if (!name || !record) throw Error('No matching item.')
   return (await catalog(env, record[2])).find((x) => x.name === record[0])
+}
+
+async function directProfile(name, index, env) {
+  const payload = await json(profileUrl + name, 300)
+  return readProfile(payload, name, index, await catalog(env, 'cosmetics'))
+}
+
+async function communityProfile(name, index, env) {
+  const url = status + '/profile/' + encodeURIComponent(name)
+  const p = await json(url, 120)
+  const stats = await json(url + '/stats', 120).catch(() => null)
+  const profile = p.profile || p
+  if (!profile.displayName)
+    throw Error('Profile unavailable. Try the card editor.')
+  return {
+    name: profile.displayName,
+    rank: profile.masteryRank,
+    cards: playerCards(
+      profile,
+      stats || p.stats,
+      communityAppearance(profile),
+      index,
+      await catalog(env, 'cosmetics'),
+    ),
+  }
 }

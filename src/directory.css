@@ -1,3 +1,7 @@
+.more-guides:not([hidden]) {
+  display: block;
+  margin: 22px auto;
+}
 .inner.builds,
 .inner.items,
 .inner.relic,

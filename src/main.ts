@@ -4,8 +4,9 @@ import '@fontsource/source-sans-3/latin-400.css'
 import '@fontsource/source-sans-3/latin-600.css'
 import './style.css'
 import './directory.css'
+import { profileUrl, readProfile } from './direct-profile'
 import { directory } from './builds'
-import { matchGear } from './guides'
+import { matchGear, gearDirectory } from './guides'
 import { guide, wikiTitles } from './guide'
 import {
   Search,
@@ -491,6 +492,10 @@ async function items() {
       ? name + ' Set'
       : name
   const subject = parent || (rewards.length ? root + ' Relic' : name)
+  const builds = gearDirectory(
+    subject,
+    index.find((x) => x[0] === subject)?.[1],
+  )
   const facts = [
     record.mastery > 0 ? 'MR ' + record.mastery : '',
     record.buildPrice
@@ -512,7 +517,7 @@ async function items() {
       Number(record.bpCost).toLocaleString('en-US') +
       ' credits</b>.</div></div>'
     : ''
-  return `<div class="panel detail">${image ? '<img src="' + art(image) + '" alt="">' : icon('layers')}<div><small>${category}${ducats ? ' · ' + ducats + ' Ducats' : ''}</small><h2>${e(name)}</h2><p>${e(info || '')}</p><div class="facts">${e(facts.join(' · '))}</div><div class="actions"><a href="${wiki(subject)}">Wiki ↗</a>${parent ? '<a href="' + link('items', parent) + '">' + e(parent) + '</a>' : ''}${matchGear([subject]) ? '<a href="' + e(matchGear([subject])) + '">Builds</a>' : ''}<a hidden data-trade="${e(market)}" href="${link('market', market)}">Market</a></div></div></div>
+  return `<div class="panel detail">${image ? '<img src="' + art(image) + '" alt="">' : icon('layers')}<div><small>${category}${ducats ? ' · ' + ducats + ' Ducats' : ''}</small><h2>${e(name)}</h2><p>${e(info || '')}</p><div class="facts">${e(facts.join(' · '))}</div><div class="actions"><a href="${wiki(subject)}">Wiki ↗</a>${parent ? '<a href="' + link('items', parent) + '">' + e(parent) + '</a>' : ''}${builds ? '<a href="' + e(builds) + '">Builds</a>' : ''}<a hidden data-trade="${e(market)}" href="${link('market', market)}">Market</a></div></div></div>
  ${purchase}${official(record)}<div id="guide" data-title="${e(subject)}"></div>
  ${parts.length ? section('layers', 'Components') + itemLinks(parts.map((n, i) => [n, record.sources?.[i] || 'Details'])) : ''}
  ${rewards.length ? section('layers', 'Relic rewards') + '<div class="actions levels">' + refinements.map((r) => '<a ' + (name.endsWith(' ' + r) ? 'aria-current="page" ' : '') + 'href="' + link('relic', root + ' ' + r) + '">' + r + '</a>').join('') + '</div>' + itemLinks(rewards.map(([n, ch]) => [n, ch + '%'])) : ''}
@@ -537,8 +542,8 @@ async function items() {
                : '<a href="' +
                  wiki(location.split('/')[0]) +
                  '">' +
-                 e(location) +
-                 ' ↗</a>') +
+                 rotationLabel(location) +
+                 '</a>') +
              '</div><b>' +
              e(ch) +
              '%</b></div>'
@@ -818,9 +823,14 @@ async function profiles() {
           cardView(selected)
         : empty('No equipment data returned.')
     } catch (err) {
-      result = empty(
-        err.message + ' Try your PC account ID or build a card below.',
-      )
+      result = /^[a-f0-9]{24}$/i.test(targetId)
+        ? `<section class="panel profile-import" data-id="${targetId}">
+      <h2>Import your profile</h2>
+      <p>Automatic lookup failed. <a class="gold" target="_blank" rel="noopener noreferrer" href="${profileUrl + targetId}">Open your Warframe data ↗</a>, select all the text, copy it, and paste it below.</p>
+      <p>Your browser reads the data locally. Keep the full text private.</p>
+      <textarea rows="3" autocomplete="off" spellcheck="false" aria-label="Warframe profile data" placeholder="Paste your Warframe data here"></textarea>
+      <div class="actions"><button type="button">Import profile</button><span role="status"></span></div></section>`
+        : empty(err.message + ' Try your PC account ID or build a card below.')
     }
   }
   return (
@@ -899,6 +909,76 @@ function noteRows(entries) {
     )
     .join('')
 }
+function rotationLabel(location: string) {
+  const match = location.match(/, Rot(?:ation)? ([ABC])$/i)
+  if (!match) return e(location)
+  const tier = match[1].toUpperCase()
+  const node = location.slice(0, match.index)
+  let hint = ''
+  if (node.endsWith('(Spy)'))
+    hint = ['1 vault', '2 vaults', '3 vaults']['ABC'.indexOf(tier)]
+  if (node.endsWith('(Survival)'))
+    hint =
+      ['5 and 10 min', '15 min', '20 min']['ABC'.indexOf(tier)] +
+      ' per 20-minute cycle'
+  if (node.endsWith('(Disruption)') && tier === 'C')
+    hint =
+      'Defend all 4 conduits in round 3 or at least 3 per round after that.'
+  return (
+    e(node) +
+    '<small class="drop-tier">Rotation ' +
+    tier +
+    (hint ? ' · ' + hint : '') +
+    '</small>'
+  )
+}
+
+async function wikiDrops(record) {
+  if (!record) return ''
+  const rows = record.parts
+    .map((name) => index.find((x) => x[0] === name))
+    .filter(Boolean)
+  const parts = await Promise.all(rows.map(recordFor))
+  const groups = [record, ...parts]
+    .filter((x) => x?.drops?.length)
+    .map((x) => {
+      const sorted = [...x.drops].sort((a, b) => b[1] - a[1])
+      const list = sorted.map(
+        ([location, chance, amount]) =>
+          '<div class="row entry">' +
+          thumb(location, true) +
+          '<div>' +
+          (amount ? e(amount) + ' · ' : '') +
+          rotationLabel(location) +
+          '</div><b>' +
+          e(chance) +
+          '%</b></div>',
+      )
+      return (
+        '<section class="panel drop-group"><a class="gold" href="' +
+        link('items', x.name) +
+        '">' +
+        e(x.name) +
+        '</a>' +
+        list.slice(0, 4).join('') +
+        (list.length > 4
+          ? '<details><summary>Show ' +
+            (list.length - 4) +
+            ' more</summary>' +
+            list.slice(4).join('') +
+            '</details>'
+          : '') +
+        '</section>'
+      )
+    })
+  return groups.length
+    ? section('orbit', 'Drop locations and rotations') +
+        groups.join('') +
+        '<a class="more" href="' +
+        wiki('Mission Rewards') +
+        '">How mission rewards work ↗</a>'
+    : ''
+}
 async function route() {
   if (cardUrl) URL.revokeObjectURL(cardUrl)
   cardUrl = ''
@@ -974,6 +1054,7 @@ async function route() {
               icon('chevron-right') +
               '</span></a>'
             : '') +
+          (await wikiDrops(record)) +
           '<a class="more" href="' +
           wiki(query) +
           '">All wiki results for ' +
@@ -1074,6 +1155,38 @@ async function route() {
           if (!query) route()
         } catch {
           $('#storage-status').textContent = 'Browser storage unavailable.'
+        }
+      }
+    }
+    const importer = $('.profile-import')
+    if (importer) {
+      const button = importer.querySelector('button')
+      const input = importer.querySelector('textarea')
+      const status = importer.querySelector('[role=status]')
+      button.onclick = async () => {
+        button.disabled = true
+        status.textContent = 'Reading profile...'
+        try {
+          const account = importer.dataset.id
+          const payload = JSON.parse(input.value)
+          input.value = ''
+          const [gear, cosmetics] = await Promise.all(
+            ['gear', 'cosmetics'].map(async (file) =>
+              (await fetch('./data/' + file + '.json')).json(),
+            ),
+          )
+          if (id !== version) return
+          const value = readProfile(payload, account, gear, cosmetics)
+          if (!value.cards.length) throw Error()
+          lastProfile = { id: account, expires: Date.now() + 300000, value }
+          await route()
+        } catch (error) {
+          status.textContent =
+            error.message === 'This profile belongs to a different account.'
+              ? error.message
+              : 'Could not read this profile. Copy all the text from the Warframe page and try again.'
+        } finally {
+          button.disabled = false
         }
       }
     }

@@ -1,3 +1,4 @@
+import { community } from './community.ts'
 // Curated links. Votes are observations from public Overframe pages, not live totals.
 export const reviewed = 'Dec 11, 2026'
 function guide(
@@ -235,7 +236,28 @@ export const guides = [
     6,
     '1089378/nekros-prime/nekros-prime-roar-desecrate-steel-path-level-cap-farm/',
   ),
+  ...community.map(([item, creator, forma, style, path, focus]) =>
+    guide(item, focus || style, creator, style, forma, path),
+  ),
 ]
+export function gearDirectory(name: string, category: string) {
+  if (
+    ![
+      'Warframes',
+      'Primary',
+      'Secondary',
+      'Melee',
+      'Sentinels',
+      'Pets',
+      'Archwing',
+      'Arch-Gun',
+      'Arch-Melee',
+      'SentinelWeapons',
+    ].includes(category)
+  )
+    return ''
+  return '#builds?' + new URLSearchParams({ item: name })
+}
 export function matchGear(gear: string[]) {
   const matches = gear.filter((name) => guides.some((g) => g.item === name))
   return matches.length

@@ -1,5 +1,5 @@
 import { escape as e } from './shared'
-import { guides, reviewed, selectGuides } from './guides'
+import { guides, reviewed, selectGuides, gearDirectory } from './guides'
 const star =
   '<svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="1.65" fill="none" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.6 15 9l7 .9-5 4.9 1.2 7L12 18.4l-6.2 3.4 1.2-7-5-4.9L9 9Z"/></svg>'
 export function directory(
@@ -78,6 +78,16 @@ export function directory(
   const form = host.querySelector('form')
   const favorites = host.querySelector<HTMLButtonElement>('#favorites')
   const results = host.querySelector<HTMLElement>('#guide-list')
+  let limit = 24
+  const more = document.createElement('button')
+  more.className = 'more-guides'
+  const external = document.createElement('div')
+  external.className = 'actions'
+  results.after(more, external)
+  more.onclick = () => {
+    limit += 24
+    refresh()
+  }
   function refresh() {
     favorites.setAttribute('aria-pressed', String(params.has('saved')))
     favorites.querySelector('span').textContent = String(saved.size)
@@ -87,16 +97,36 @@ export function directory(
     host.querySelector<HTMLElement>('#snapshot-date').hidden =
       params.get('sort') === 'votes'
     const list = selectGuides(params, types, saved)
+    more.hidden = list.length <= limit
+    more.textContent = 'Show ' + Math.min(24, list.length - limit) + ' more'
+    const names = params.getAll('item')
+    const name =
+      names.length === 1
+        ? names[0]
+        : names.length === 0
+          ? Array.from(types.keys()).find(
+              (x) => x.toLowerCase() === params.get('q')?.trim().toLowerCase(),
+            )
+          : ''
+    external.innerHTML =
+      name && gearDirectory(name, types.get(name)) && !params.has('saved')
+        ? '<a target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/results?search_query=' +
+          encodeURIComponent('Warframe ' + name + ' build') +
+          '">Search YouTube for ' +
+          e(name) +
+          ' builds ↗</a>'
+        : ''
     host.querySelector('#count').textContent =
       list.length + (list.length === 1 ? ' guide' : ' guides')
     results.innerHTML =
       list
+        .slice(0, limit)
         .map((g) => {
           const active = saved.has(g.url)
           return `<article class="build-card">
  <a class="guide-link" href="${e(g.url)}" target="_blank" rel="noopener noreferrer">
  <div class="build-art">${thumb(g.item)}<small>${g.forma === null ? (g.source === 'YouTube' ? 'Video' : 'Loadout') : g.forma + ' Forma'}</small></div>
- <div class="build-caption"><h2>${e(g.item)}</h2><div>${e(g.title)}</div><small>${e(g.creator)} · ${e(g.style)}</small></div>
+ <div class="build-caption"><h2>${e(g.item)}</h2><div>${e(g.title || g.style)}</div><small>${e(g.creator)}${g.title !== g.style ? ' · ' + e(g.style) : ''}</small></div>
  <div class="byline"><span>${e(g.source)} ↗</span>${g.votes != null ? '<small>' + g.votes.toLocaleString('en-US') + ' votes</small>' : ''}</div></a>
  <button class="save" type="button" aria-pressed="${active}" title="${active ? 'Remove from favorites' : 'Save to favorites'}" aria-label="Favorite ${e(g.item)} by ${e(g.creator)}">${star}</button>
  </article>`
@@ -136,6 +166,7 @@ export function directory(
       })
   }
   function update() {
+    limit = 24
     const qs = params.toString()
     history.replaceState(null, '', '#builds' + (qs ? '?' + qs : ''))
     refresh()

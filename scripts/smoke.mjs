@@ -76,7 +76,9 @@ try {
     const href = await page.locator('link[rel="icon"]').getAttribute('href')
     const icon = await page.request.get(new URL(href, url).href)
     assert.ok(icon.ok() && icon.headers()['content-type'].includes('image/svg'))
-    await page.fill('#build-controls [name=q]', 'Uriel')
+    await page.click('.more-guides')
+    assert.equal(await page.locator('.build-card').count(), 48)
+    await page.fill('#build-controls [name=q]', 'Uriel ninjase')
     await page.selectOption('#build-controls [name=style]', 'Hybrid')
     assert.equal(await page.locator('.build-card').count(), 1)
     assert.match(
@@ -101,6 +103,7 @@ try {
     await visit('#items?q=Uriel', '.detail')
     await page.locator('.detail a[href^="#builds"]').click()
     await page.waitForSelector('.build-card')
+    assert.ok((await page.locator('.build-card').count()) >= 3)
     assert.deepEqual(
       [...new Set(await page.locator('.build-card h2').allTextContents())],
       ['Uriel'],
@@ -171,6 +174,25 @@ try {
       /Wisp/,
     )
   })
+  await check('Wiki rotations and component rewards', async () => {
+    await visit('#wiki?q=Gauss', '.drop-group .drop-tier')
+    assert.match(
+      await page.locator('.drop-group').first().innerText(),
+      /Rotation C/,
+    )
+    await visit('#wiki?q=Ivara%20Systems%20Blueprint', '.drop-group .drop-tier')
+    assert.match(
+      await page
+        .locator('.drop-group .entry')
+        .filter({ hasText: '(Spy)' })
+        .first()
+        .innerText(),
+      /3 vaults/,
+    )
+    await visit('#items?q=Dabormu', '.detail')
+    await page.locator('.detail a[href^="#builds"]').click()
+    await page.waitForSelector('a[href*="youtube.com/results"]')
+  })
   await check('Drops', () =>
     visit('#items?q=Wisp%20Prime%20Blueprint', '#results .row'),
   )
@@ -230,7 +252,34 @@ try {
   const id = process.env.TEST_PLAYER_ID
   if (id) {
     await check('PC profile, four views and local storage', async () => {
-      await visit('#profile?q=' + id, '#remember')
+      if (process.env.TEST_PROFILE_IMPORT === 'true') {
+        await page.route('**/api/profile?*', (route) =>
+          route.fulfill({
+            status: 502,
+            json: { error: 'Profile unavailable.' },
+            headers: { 'access-control-allow-origin': '*' },
+          }),
+        )
+        await visit('#profile?q=' + id, '.profile-import')
+
+        const tabPromise = page.waitForEvent('popup')
+        await page.click('.profile-import a')
+        const tab = await tabPromise
+        await tab.waitForLoadState()
+        const raw = await tab.locator('body').innerText()
+        console.log('Warframe response', raw.length)
+        await tab.close()
+        const payload = JSON.parse(raw)
+        payload.Results[0].AccountId.$oid = '000000000000000000000000'
+        await page.fill('textarea', JSON.stringify(payload))
+        await page.click('.profile-import button')
+        await page
+          .getByText('This profile belongs to a different account.')
+          .waitFor()
+        await page.fill('textarea', raw)
+        await page.click('.profile-import button')
+        await page.waitForSelector('#remember')
+      } else await visit('#profile?q=' + id, '#remember')
       await checkCard()
       await page.click('#remember')
       await page.waitForSelector('#forget')
