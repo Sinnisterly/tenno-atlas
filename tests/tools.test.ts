@@ -1,5 +1,35 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { communityAppearance } from '../server/data.ts'
+
+test('WFCD appearance follows the active preset and restores signed colors', () => {
+  const appearance = communityAppearance({
+    preset: { warframe: { id: 'active', appearancePreset: 'B' } },
+    loadout: {
+      suits: [
+        { itemId: 'other' },
+        {
+          itemId: 'active',
+          configs: [
+            {},
+            {
+              primaryColor: { primary: { hex: '36AA' } },
+              skins: [
+                { uniqueName: 'helmet' },
+                { uniqueName: 'body', item: { name: 'Volt Skin' } },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  })
+  assert.equal(appearance.pricol.t0 & 0xffffff, 0xffc956)
+  assert.equal(appearance.pricol.en, null)
+  assert.equal(appearance.Skins[0], 'helmet')
+  assert.equal(appearance.Skins[7], 'body')
+  assert.equal(communityAppearance({}), null)
+})
 import {
   findItems,
   findLogin,

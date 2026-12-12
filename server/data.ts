@@ -43,7 +43,7 @@ export async function remote(url, ttl = 60, headers = {}) {
           ? 'No result found.'
           : response.status === 429
             ? 'Too many requests. Try again shortly.'
-            : 'The data source is unavailable.',
+            : `${new URL(url).hostname} returned HTTP ${response.status}. Try again later.`,
       )
     const cached = new Response(response.body, {
       headers: {
@@ -69,6 +69,38 @@ async function tradeIndex() {
   ])
   marketItems = { expires: Date.now() + 3600000, items }
   return items
+}
+export function communityAppearance(profile) {
+  const preset = profile.preset?.warframe
+  const suit = profile.loadout?.suits?.find((s) => s.itemId === preset?.id)
+  const config =
+    suit?.configs?.[(preset?.appearancePreset || 'A').charCodeAt(0) - 65]
+  if (!config) return null
+  const c = config.primaryColor || {}
+  const colors = [
+    c.primary,
+    c.secondary,
+    c.tertiary,
+    c.accents,
+    c.emissive?.[0],
+    c.emissive?.[1],
+    c.energy?.[0],
+    c.energy?.[1],
+  ]
+  // WFCD encodes the magnitude of each signed color value.
+  const pricol = Object.fromEntries(
+    ['t0', 't1', 't2', 't3', 'm0', 'm1', 'en', 'e1'].map((key, i) => {
+      const hex = colors[i]?.hex
+      return [key, /^[a-f0-9]{1,8}$/i.test(hex) ? -parseInt(hex, 16) : null]
+    }),
+  )
+  // WFCD omits empty slots. Reserve slot 7 for the frame skin.
+  const skins = (config.skins || []).filter((s) => s?.uniqueName)
+  const body = skins.find((s) => / Skin$/i.test(s.item?.name))
+  const Skins = skins.filter((s) => s !== body).map((s) => s.uniqueName)
+  while (Skins.length < 7) Skins.push('')
+  Skins.splice(7, 0, body?.uniqueName || '')
+  return { Skins, pricol }
 }
 export async function lookup(path, q, env) {
   const name = q.get('q')?.trim().slice(0, 110) || ''
@@ -119,7 +151,7 @@ export async function lookup(path, q, env) {
   }
   const index = await catalog(env, path === 'profile' ? 'gear' : 'index')
   if (path === 'profile') {
-    if (/^[a-f\d]{24}$/i.test(name)) {
+    if (env.PROFILE_SOURCE !== 'wfcd' && /^[a-f\d]{24}$/i.test(name)) {
       const payload = await json(
         'https://api.warframe.com/cdn/getProfileViewingData.php?playerId=' +
           name,
@@ -173,7 +205,13 @@ export async function lookup(path, q, env) {
     return {
       name: profile.displayName,
       rank: profile.masteryRank,
-      cards: playerCards(profile, stats || p.stats, null, index, []),
+      cards: playerCards(
+        profile,
+        stats || p.stats,
+        communityAppearance(profile),
+        index,
+        await catalog(env, 'cosmetics'),
+      ),
     }
   }
   const record = findItems(index, name, path === 'relic' ? 'Relics' : '')[0]

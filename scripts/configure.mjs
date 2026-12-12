@@ -30,6 +30,7 @@ try {
     rules: [{ type: 'Data', globs: ['**/*.ttf'], fallthrough: true }],
     vars: {
       SITE_URL: site.href,
+      PROFILE_SOURCE: 'wfcd',
       MARKET_ENABLED: 'false',
       SELF_HOSTED_PNG: 'false',
     },
