@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" fill="none" stroke="#f4d194">
+ <defs>
+  <path id="petal" d="M300 43C278 130 217 203 148 236C234 210 284 167 300 43C316 167 366 210 452 236C383 203 322 130 300 43Z"/>
+  <g id="point"><path d="M300 12V50M290 33L300 23L310 33L300 43Z"/><path d="M300 25L304 33L300 41L296 33Z" fill="#f4d194"/></g>
+ </defs>
+ <circle cx="300" cy="300" r="267" opacity=".51"/>
+ <circle cx="300" cy="300" r="254" stroke-width="2" stroke-dasharray="1 7" opacity=".65"/>
+ <circle cx="300" cy="300" r="245" stroke-width="1.5" stroke-dasharray="56 14 5 14 38 130"/>
+ <circle cx="300" cy="300" r="220" opacity=".38"/>
+ <circle cx="300" cy="300" r="176" opacity=".48"/>
+ <g opacity=".48">
+  <use href="#petal"/><use href="#petal" transform="rotate(90 300 300)"/>
+  <use href="#petal" transform="rotate(180 300 300)"/><use href="#petal" transform="rotate(270 300 300)"/>
+ </g>
+ <use href="#point"/><use href="#point" transform="rotate(90 300 300)"/>
+ <use href="#point" transform="rotate(180 300 300)"/><use href="#point" transform="rotate(270 300 300)"/>
+ <g transform="rotate(-32 300 300)">
+  <ellipse cx="300" cy="300" rx="355" ry="116" opacity=".65"/>
+  <circle cx="108" cy="202" r="6" fill="#e5c188"/>
+  <circle cx="108" cy="202" r="13"/>
+  <circle cx="487" cy="399" r="4" fill="#fff7cc"/>
+ </g>
+</svg>

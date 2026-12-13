@@ -50,6 +50,12 @@ export async function community(req: Request, env, user?: string) {
     const row = (await catalog(env, 'gear')).find((x) => x[0] === plan.gear)
     if (!row) return reply({ error: 'Unknown gear.' }, 400)
     const gear = (await catalog(env, row[2])).find((x) => x.name === plan.gear)
+    const versions = await catalog(env, 'patches')
+    if (
+      typeof versions[0]?.[0] === 'string' &&
+      /^\d+\.\d+\.\d+$/.test(versions[0][0])
+    )
+      plan.patch = versions[0][0]
     const mods = new Map<string, any>(
       (await catalog(env, 'planner')).map((m) => [m.name, m]),
     )

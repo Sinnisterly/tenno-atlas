@@ -61,7 +61,12 @@ function add(x, name, category, parent, cost) {
     rarity: x.rarity,
     compat: x.compatName,
     drain: x.baseDrain,
+    maxRank:
+      category === 'Mods' && !x.levelStats?.length ? x.fusionLimit : undefined,
     polarity: x.polarity,
+    polarities: x.polarities,
+    aura: x.aura,
+    exilusPolarity: x.exilusPolarity,
     exilus: x.isExilus || x.isUtility,
     projectiles: x.multishot,
     attacks: x.attacks
@@ -242,6 +247,7 @@ for (const record of items.values()) {
 const out = 'public/data/'
 mkdirSync(out, { recursive: true })
 await import('./prices.mjs')
+await import('./patches.mjs')
 writeFileSync(
   out + 'planner.json',
   JSON.stringify(
@@ -257,6 +263,7 @@ writeFileSync(
           compat,
           drain,
           polarity,
+          rarity,
           exilus,
           set,
           ranks,
@@ -267,6 +274,7 @@ writeFileSync(
           compat,
           drain,
           polarity,
+          rarity,
           exilus,
           set,
           ranks,
@@ -290,7 +298,16 @@ const buckets = Array.from({ length: 96 }, () => [])
 const index = Array.from(items.values(), (x, i) => {
   const bucket = i % 96
   buckets[bucket].push(x)
-  return [x.name, x.category, bucket, x.image, x.id]
+  const row = [x.name, x.category, bucket, x.image, x.id]
+  if (x.category === 'Mods')
+    row.push([
+      x.rarity,
+      x.polarity,
+      x.drain,
+      x.maxRank ?? Math.max(0, (x.ranks?.length || 1) - 1),
+      x.compat,
+    ])
+  return row
 })
 buckets.forEach((data, i) =>
   writeFileSync(out + i + '.json', JSON.stringify(data)),

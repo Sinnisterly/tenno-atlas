@@ -1,3 +1,4 @@
+import { atDate } from './patches'
 import { escape as e } from './shared'
 import { guides, reviewed, selectGuides, gearDirectory } from './guides'
 const star =
@@ -61,6 +62,13 @@ export function directory(
    ['6', 'Up to 6 Forma'],
  ])}
  ${select('source', 'All sources', values(guides.map((g) => g.source)))}
+ ${select('patch', 'All patches', [
+   ...[...new Set(guides.map((g) => g.patch.split('.')[0]).filter(Boolean))]
+     .sort()
+     .reverse()
+     .map((v) => [v, 'Update ' + v]),
+   ['unknown', 'Unknown patch'],
+ ])}
  </div>
  ${gear.length ? '<div class="gear-scope">Gear · ' + gear.map(e).join(' · ') + '</div>' : ''}
  <div class="build-range"><span aria-live="polite" id="count"></span><button type="button" id="clear">Reset</button><label>Sort by ${select(
@@ -68,12 +76,14 @@ export function directory(
    'Featured',
    [
      ['votes', 'Most votes'],
+     ['recent', 'Newest posted'],
      ['forma', 'Lowest Forma'],
      ['name', 'Gear name'],
      ['creator', 'Creator'],
    ],
  )}</label></div>
- <div id="vote-note" hidden>Overframe votes as of ${reviewed}. Guides without a count appear last.</div></form><div id="save-status" role="status"></div><div id="guide-list"></div>
+ <div id="vote-note" hidden>Overframe votes as of ${reviewed}. Guides without a count appear last.</div></form><div id="save-status" role="status"></div>
+ <details class="patch-help"><summary>How we estimate patches</summary>We compare the original post date with <a class="gold" href="https://www.warframe.com/en/patch-notes/pc">PC patch notes ↗</a>. For collections, we use the date the collection began. Check the guide for changes since then. If the source only shows how long ago it was edited, the patch stays unknown.</details><div id="guide-list"></div>
  <p class="source-note">Guides open on the creator’s site. <span id="snapshot-date">Overframe votes are snapshots from ${reviewed}.</span> Favorites stay in this browser.</p>`
   const form = host.querySelector('form')
   const favorites = host.querySelector<HTMLButtonElement>('#favorites')
@@ -127,6 +137,7 @@ export function directory(
  <a class="guide-link" href="${e(g.url)}" target="_blank" rel="noopener noreferrer">
  <div class="build-art">${thumb(g.item)}<small>${g.forma === null ? (g.source === 'YouTube' ? 'Video' : 'Loadout') : g.forma + ' Forma'}</small></div>
  <div class="build-caption"><h2>${e(g.item)}</h2><div>${e(g.title || g.style)}</div><small>${e(g.creator)}${g.title !== g.style ? ' · ' + e(g.style) : ''}</small></div>
+ <div class="patch-stamp">${g.patch ? 'PC ' + e(g.patch) + ' · estimated' : 'Patch unknown'}${g.posted ? '<small>Posted ' + g.posted + (g.updated && g.updated !== g.posted ? '<br>Updated ' + g.updated + ' · PC ' + atDate(g.updated) : '') + '</small>' : ''}</div>
  <div class="byline"><span>${e(g.source)} ↗</span>${g.votes != null ? '<small>' + g.votes.toLocaleString('en-US') + ' votes</small>' : ''}</div></a>
  <button class="save" type="button" aria-pressed="${active}" title="${active ? 'Remove from favorites' : 'Save to favorites'}" aria-label="Favorite ${e(g.item)} by ${e(g.creator)}">${star}</button>
  </article>`

@@ -1,10 +1,52 @@
-export type Slot = { name: string; rank: number; match: boolean }
+import { versionPattern } from './patches.ts'
+export type Slot = {
+  name: string
+  rank: number
+  match: boolean
+  polarity?: string
+}
+export const polarities = [
+  '',
+  'madurai',
+  'vazarin',
+  'naramon',
+  'zenurik',
+  'unairu',
+  'umbra',
+  'universal',
+]
+export function basePolarity(x, i: number) {
+  const value =
+    i === 9
+      ? Array.isArray(x.aura)
+        ? x.aura[0]
+        : x.aura
+      : i === 8
+        ? x.exilusPolarity
+        : i < 8
+          ? x.polarities?.[i]
+          : ''
+  return value === 'aura'
+    ? 'universal'
+    : polarities.includes(value)
+      ? value
+      : ''
+}
+export function polarityState(polarity: string | undefined, m) {
+  if (!polarity || !m?.polarity) return ''
+  if (polarity === 'universal') return m.polarity === 'umbra' ? '' : 'positive'
+  return m.polarity === 'aura' || polarity === m.polarity
+    ? 'positive'
+    : 'negative'
+}
 export type Plan = {
   gear: string
   title: string
   about: string
   double: boolean
   stacked?: boolean
+  patch?: string
+  level?: number
   slots: Slot[]
 }
 export function newPlan(gear: string): Plan {
@@ -24,6 +66,10 @@ export function validPlan(b: any): b is Plan {
   return (
     b &&
     typeof b.gear === 'string' &&
+    (b.patch === undefined ||
+      (typeof b.patch === 'string' && versionPattern.test(b.patch))) &&
+    (b.level === undefined ||
+      (Number.isInteger(b.level) && b.level >= 0 && b.level <= 30)) &&
     (b.stacked === undefined || typeof b.stacked === 'boolean') &&
     b.gear.length > 0 &&
     b.gear.length <= 90 &&
@@ -38,6 +84,7 @@ export function validPlan(b: any): b is Plan {
       (s) =>
         s &&
         typeof s.name === 'string' &&
+        (s.polarity === undefined || polarities.includes(s.polarity)) &&
         s.name.length <= 100 &&
         Number.isInteger(s.rank) &&
         s.rank >= 0 &&
@@ -81,7 +128,13 @@ export function fits(x, m, i: number) {
 export function capacity(m, s: Slot) {
   if (!m || m.category === 'Arcanes') return 0
   const cost = m.drain < 0 ? m.drain - s.rank : m.drain + s.rank
-  return !s.match ? cost : cost < 0 ? cost * 2 : Math.ceil(cost / 2)
+  if (s.polarity !== undefined) {
+    const state = polarityState(s.polarity, m)
+    if (!state) return cost
+    if (state === 'negative')
+      return cost < 0 ? -Math.floor(-cost * 0.8) : Math.ceil(cost * 1.25)
+  } else if (!s.match) return cost
+  return cost < 0 ? cost * 2 : Math.ceil(cost / 2)
 }
 const bonuses = [
   'Damage',
@@ -105,6 +158,7 @@ const bonuses = [
   'Energy Max',
   'Armor',
   'Shield Capacity',
+  'Sprint Speed',
 ]
 export function compute(
   x,
@@ -112,7 +166,7 @@ export function compute(
   mods: Map<string, any>,
   attack = x.attacks?.[0],
 ) {
-  let left = b.double ? 60 : 30
+  let left = (b.level ?? 30) * (b.double ? 2 : 1)
   const sums = new Map<string, number>(),
     skipped: string[] = [],
     notes: string[] = [],
@@ -172,6 +226,8 @@ export function compute(
   const mult = (k) => Math.max(0, 1 + pct(k) / 100)
   const stats: Record<string, number> = {}
   if (x.category === 'Warframes') {
+    if (x.stats?.Sprint != null)
+      stats.Sprint = x.stats.Sprint * mult('Sprint Speed')
     for (const k of ['Strength', 'Duration', 'Efficiency', 'Range'])
       stats[k + ' %'] = Math.max(0, 100 + pct('Ability ' + k))
     stats['Cost per 100 energy'] = Math.max(25, 200 - stats['Efficiency %'])

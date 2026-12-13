@@ -153,11 +153,11 @@ export function overview(x) {
           Set: x.set,
           Slot: x.exilus ? 'Exilus' : null,
         }) +
-        '<h3>Rank ' +
+        '<div class="rank-effect"><h3>Rank ' +
         last +
         '</h3><p>' +
         ranks[last].map(e).join('<br>') +
-        '</p>' +
+        '</p></div>' +
         (mechanics(x.name) || '<div class="wiki-stacking"></div>') +
         '<details><summary>All ranks' +
         (x.drain != null ? ' and capacity' : '') +

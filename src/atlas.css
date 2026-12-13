@@ -1,0 +1,565 @@
+/* The background fades before it reaches the lists and tables. */
+main:has(> .inner) {
+  --vista: url('/scenes/Tower_in_void_2.jpg');
+  --horizon: 42%;
+  --veil: 0.78;
+  position: relative;
+  isolation: isolate;
+}
+main:has(> .inner)::before,
+main:has(> .inner)::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: clamp(430px, 53vw, 850px);
+  pointer-events: none;
+  z-index: -1;
+}
+main:has(> .inner)::before {
+  background:
+    linear-gradient(90deg, #091017c9 0%, #0a111679 43%, #0810181c 81%),
+    linear-gradient(180deg, #0c11172b, #10151a3d 25%, #0f1115e0 75%, #0f1115),
+    var(--vista) center var(--horizon) / cover no-repeat;
+  opacity: var(--veil);
+  mask-image: linear-gradient(black 38%, transparent 100%);
+}
+main:has(> .inner)::after {
+  z-index: -2;
+  background: url('/atlas-orbit.svg') no-repeat 90% -190px/640px;
+  opacity: 0.2;
+  mask-image: linear-gradient(black 22%, transparent 85%);
+}
+main:has(> .rotations, > .updates, > .other) {
+  --vista: url('/scenes/Star_Chart_41.0.7.jpg');
+  --horizon: 48%;
+  --veil: 0.93;
+}
+main:has(> .wiki, > .market) {
+  --vista: url('/scenes/Ruins2.jpg');
+  --horizon: 39%;
+}
+main:has(> .relic, > .community) {
+  --vista: url('/scenes/Halls.jpg');
+  --horizon: 48%;
+}
+main:has(> .items, > .creator .choose-list) {
+  --vista: url('/scenes/Orbiter_Hall_Interior_41.1.2.jpg');
+  --horizon: 54%;
+}
+main:has(> .profile) {
+  --vista: url('/scenes/Star_Chart_41.0.7.jpg');
+  --veil: 0.66;
+}
+.profile.landing::before {
+  background: url('https://cdn.warframestat.us/img/Volt.png') center 20% / cover
+    no-repeat;
+  mask-image: radial-gradient(
+    ellipse 50% 87% at 50% 26%,
+    black 44%,
+    transparent
+  );
+  opacity: 0.9;
+}
+main:has(.workshop) {
+  --vista: url('/scenes/Orbiter_Hall_Interior_41.1.2.jpg');
+  --veil: 0.67;
+  --horizon: 48%;
+}
+main:has(.workshop)::before {
+  height: clamp(600px, 66vw, 970px);
+  background-image:
+    linear-gradient(100deg, #0f1b29a8, #0a141c73 50%, #0f1925a8), var(--vista);
+  mask-image: linear-gradient(black 0%, #000e 50%, transparent);
+}
+main:has(.workshop)::after {
+  display: none;
+}
+main:has(.choose-start)::before {
+  height: clamp(470px, min(72vh, 50vw), 840px);
+  opacity: 1;
+  mask-image: linear-gradient(#000 50%, transparent);
+  background-position:
+    center,
+    center,
+    center 67%;
+  background-size: auto, auto, cover;
+}
+main:has(.choose-start)::after {
+  opacity: 0.44;
+  z-index: -1;
+  mask-image: linear-gradient(130deg, transparent 40%, #0006 78%, transparent);
+}
+header:has(.nav) {
+  background: linear-gradient(100deg, #10151b, #0c1217);
+  border-bottom-color: #373536;
+}
+nav .active:before {
+  content: '';
+  position: absolute;
+  bottom: -4px;
+  left: calc(50% - 5px);
+  width: 10px;
+  height: 10px;
+  background: var(--gold);
+  transform: rotate(45deg);
+  box-shadow: 0 0 12px #ffc56775;
+  z-index: 1;
+}
+.inner > h1 {
+  position: relative;
+  text-shadow: 0 3px 17px #0009;
+}
+.inner > h1:before {
+  content: '';
+  display: block;
+  width: 82px;
+  height: 7px;
+  margin-bottom: 7px;
+  background: linear-gradient(90deg, #f5ce8c, #e8c38788);
+  clip-path: polygon(
+    0 50%,
+    5% 0,
+    10% 50%,
+    15% 0,
+    20% 39%,
+    100% 50%,
+    20% 61%,
+    15% 100%,
+    10% 50%,
+    5% 100%
+  );
+}
+.inner #search,
+.choose-tools input,
+.build-tools input {
+  background: #10171ef2;
+  border-color: #667077;
+}
+.inner #search {
+  box-shadow: 0 3px 18px #0004;
+}
+.inner #search input {
+  background: transparent;
+}
+.inner input::placeholder {
+  color: #aab3bd;
+}
+.guide-tile,
+.lesson header,
+.gear-grid a.entry,
+.build-card,
+#gear-gallery a {
+  border-radius: 5px;
+  border-color: #3b444a;
+}
+.paths a {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 220px;
+  background:
+    linear-gradient(90deg, #10181ee8, #16191999),
+    url('/scenes/Ruins2.jpg') 65% 47% / cover;
+  border: 1px solid #978563;
+  border-radius: 4px;
+}
+.paths a + a {
+  background:
+    linear-gradient(90deg, #0e181df0, #0f232e91),
+    url('/scenes/Orbiter_Hall_Interior_41.1.2.jpg') center/cover;
+  border-color: #627f88;
+}
+.paths a:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url('/atlas-orbit.svg') no-repeat -66px center/264px;
+  opacity: 0.36;
+}
+.paths a:hover,
+.paths a:focus-visible {
+  border-color: var(--gold);
+  box-shadow: inset 0 0 35px #f5d29019;
+}
+.paths a svg {
+  filter: drop-shadow(0 0 12px #000);
+}
+.paths span {
+  color: #d0d8de;
+}
+.choose-start h2,
+.paths h3 {
+  text-shadow: 0 1px 12px #000a;
+}
+.choose-start {
+  margin: clamp(70px, 15vh, 165px) auto 0;
+  padding-bottom: 90px;
+}
+.creator:has(.choose-start) {
+  min-height: calc(100vh - 150px);
+  max-width: 900px;
+}
+.creator:has(.choose-start) > h1 {
+  max-width: 900px;
+  margin: auto;
+}
+.choose-list .gold {
+  color: #ffda98;
+}
+.choose-list h2 {
+  font-size: 32px;
+}
+.benchhead {
+  background: linear-gradient(90deg, #0b151d24, #09111885 36%, #0e171c96);
+  border: 0;
+  border-bottom: 1px solid #c5ab7461;
+  border-radius: 0;
+  padding: 0 14px 0 0;
+  gap: 18px;
+}
+.equipment-art {
+  display: grid;
+  place-items: center;
+  width: 156px;
+  height: 142px;
+  position: relative;
+  isolation: isolate;
+  flex: none;
+}
+.equipment-art:before {
+  content: '';
+  position: absolute;
+  inset: -12px;
+  opacity: 0.54;
+  background: url('/atlas-orbit.svg') no-repeat center/contain;
+  z-index: -1;
+}
+.equipment-art .thumb {
+  width: 100%;
+  height: 132px;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 6px #000a);
+}
+.identity h2 {
+  font-size: clamp(27px, 2.8vw, 42px);
+  text-shadow: 0 2px 14px #0006;
+  line-height: 1.06;
+  margin: 6px 0;
+}
+.identity small,
+.workshop .plantitle {
+  color: #d2dfe3;
+}
+.workshop .plantitle input {
+  background: #101820d6;
+  border-color: #596164;
+}
+.workshop .bench-actions button {
+  min-height: 41px;
+}
+.totals,
+.bin,
+.capacity-strip {
+  background: linear-gradient(125deg, #1c282ff7, #151b21fa 65%);
+  border: 1px solid #415056;
+  border-radius: 6px;
+}
+.totals > h3,
+.bin-title h3 {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.totals > h3:before,
+.bin-title h3:before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--gold);
+  box-shadow: inset 0 0 0 2px #182128;
+  background: #cfa870;
+  transform: rotate(45deg);
+}
+.capacity-strip {
+  display: block;
+  overflow: hidden;
+  container-type: inline-size;
+}
+.capacity-readout {
+  padding: 13px 16px 12px;
+  background:
+    linear-gradient(105deg, #25343e7d, #1c242680),
+    url('/atlas-orbit.svg') no-repeat right -23px top -99px/250px;
+}
+.capacity-readout > div,
+.power-controls,
+.power-controls label,
+.workshop #double {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+#capacity {
+  font: 600 23px/1.15 var(--display);
+  color: #f3d198;
+}
+#spent {
+  font-size: 16px;
+  color: #e3ebee;
+  font-variant-numeric: tabular-nums;
+}
+#meter {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 14px;
+  margin: 5px 0;
+  border: 0;
+  background: none;
+  mask-image: repeating-linear-gradient(
+    90deg,
+    #000 0 calc(5% - 2px),
+    transparent calc(5% - 2px) 5%
+  );
+}
+#meter::-webkit-meter-bar {
+  border: 0;
+  border-radius: 0;
+  background: #49575d;
+  height: 6px;
+}
+#meter::-webkit-meter-optimum-value {
+  background: var(--bar, var(--gold));
+}
+#meter::-moz-meter-bar {
+  background: var(--bar, var(--gold));
+}
+.excess {
+  --bar: #ff967c;
+}
+.excess #capacity {
+  color: var(--bar);
+}
+#breakdown {
+  white-space: pre-wrap;
+  color: #c9d1d8;
+}
+.power-controls {
+  padding: 10px 14px;
+  background: #0c12176b;
+  border-top: 1px solid #344149;
+}
+.power-controls label {
+  gap: 12px;
+  line-height: 1.1;
+}
+#level {
+  width: 68px;
+  margin: 0;
+}
+.workshop #double {
+  min-width: 48%;
+  padding: 6px 12px 6px 5px;
+  border: 1px solid #414b51;
+  background: #151e25;
+  line-height: 1.13;
+  text-align: left;
+}
+#double img {
+  width: 45px;
+  height: 40px;
+  object-fit: contain;
+}
+#double span {
+  flex: auto;
+  font-size: 16px;
+}
+#double small {
+  font-weight: 400;
+  display: block;
+  font-size: 14px;
+  color: #b6c1ca;
+}
+#double i {
+  width: 32px;
+  height: 18px;
+  background: #48535e;
+  position: relative;
+  border-radius: 20px;
+}
+#double i:before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  background: #e1e6ea;
+}
+.workshop #double[aria-pressed='true'] {
+  border-color: #997b4e;
+  background: linear-gradient(100deg, #39332888, #2b2924);
+}
+#double[aria-pressed='true'] small {
+  color: var(--gold);
+}
+#double[aria-pressed='true'] i {
+  background: var(--gold);
+}
+#double[aria-pressed='true'] i:before {
+  left: 17px;
+  background: #211e18;
+}
+.workshop #double:hover {
+  border-color: var(--gold);
+}
+.racktools {
+  gap: 7px;
+  margin: 10px 0;
+}
+#forma {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #d7dde2;
+}
+#forma:before {
+  content: '';
+  height: 25px;
+  width: 26px;
+  background: url('/scenes/Forma.png') center/contain no-repeat;
+  flex: none;
+}
+.cell {
+  background: linear-gradient(160deg, #1c262e, #12181ef7);
+  border-color: #404950;
+  border-radius: 5px;
+}
+.cell .vacant {
+  background: radial-gradient(ellipse, #1c2a32, #0b1117);
+  position: relative;
+  color: #a1acb1;
+}
+.cell .vacant:after {
+  content: '';
+  position: absolute;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #465662;
+  transform: rotate(45deg);
+  border-radius: 2px;
+}
+.selected .vacant:after {
+  border-color: #d6b16f;
+}
+.selected .vacant {
+  color: var(--gold);
+  background: radial-gradient(ellipse, #332d22, #131718);
+}
+@container (max-width:470px) {
+  .power-controls label {
+    width: 100%;
+    gap: 9px;
+    font-size: 15px;
+  }
+  .power-controls {
+    padding: 9px 12px 12px;
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .workshop #level {
+    padding: 5px 10px;
+    width: 76px;
+  }
+  .workshop #double {
+    gap: 9px;
+    padding: 7px 12px 7px 5px;
+  }
+  #double img {
+    width: 38px;
+    height: 36px;
+  }
+  .capacity-readout {
+    padding: 12px;
+  }
+  #spent {
+    font-size: 14px;
+  }
+  #capacity {
+    font-size: 21px;
+  }
+}
+@media (max-width: 840px) {
+  .benchhead {
+    padding: 5px 10px 10px;
+    gap: 10px;
+  }
+  .equipment-art {
+    width: 108px;
+    height: 106px;
+  }
+  .equipment-art .thumb {
+    height: 101px;
+  }
+  .bench-actions {
+    justify-content: flex-end;
+  }
+  .choose-start {
+    margin-top: 50px;
+  }
+  .paths a {
+    min-height: 160px;
+  }
+  main:has(> .inner)::before {
+    background-position:
+      center,
+      center,
+      62% center;
+  }
+  main:has(.choose-start)::before {
+    height: 100%;
+    background-position:
+      center,
+      center,
+      66% 20%;
+  }
+}
+@media (max-width: 590px) {
+  .profile.landing::before {
+    opacity: 0.6;
+  }
+  .inner:not(.creator:has(.workshop)) {
+    padding-top: 25px;
+  }
+  .paths a:before {
+    background-position: -60px center;
+    background-size: 203px;
+  }
+  #forma:before {
+    display: none;
+  }
+  .racktools button {
+    padding: 7px 9px;
+  }
+  .racktools {
+    flex-wrap: wrap;
+  }
+  .identity {
+    min-width: 0;
+  }
+  .bench-actions button {
+    flex: 1;
+  }
+  .workshop .plantitle input {
+    margin-bottom: 0;
+  }
+  .workshop .jump {
+    background: #10191ef5;
+  }
+  .choose-start h2 {
+    font-size: 26px;
+  }
+}

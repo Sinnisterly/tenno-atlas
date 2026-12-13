@@ -173,6 +173,33 @@ try {
     )
     assert.match(await page.locator('.activity-grid').innerText(), /Sortie/)
   })
+  await check('Patch filters and guide sources', async () => {
+    await visit('#builds?patch=45', '.patch-stamp')
+    assert.match(
+      await page.locator('.patch-stamp').first().innerText(),
+      /PC 45\..*estimated\s+Posted/,
+    )
+    await visit('#wiki', '.guide-tile')
+    await page.fill('.tips-filter input', 'reactant')
+    await page.locator('.guide-tile').first().click()
+    await page.waitForSelector('.lesson .citations a')
+    assert.match(await page.locator('.lesson').innerText(), /reactant/i)
+  })
+  await check('Mod catalog and rank previews', async () => {
+    await visit('#items?group=Mods', '.mod-entry .mod-card')
+    await visit('#items?q=Primed%20Continuity', '.mod-preview .Legendary')
+    await page.locator('.mod-preview input').press('ArrowLeft')
+    assert.equal(await page.locator('.mod-preview .lit').count(), 9)
+    assert.match(
+      await page.locator('.mod-preview .mod-effect').innerText(),
+      /50%/,
+    )
+    assert.equal(await page.locator('.mod-preview .drain').innerText(), '13')
+    await visit('#items?q=Blind%20Justice', '.mod-preview small')
+    assert.equal(await page.locator('.mod-preview .lit').count(), 3)
+    assert.equal(await page.locator('.mod-preview .drain').innerText(), '+5')
+    assert.equal(await page.locator('.mod-preview input').count(), 0)
+  })
   await check('Mod ranks and damage stacking', async () => {
     await visit('#wiki?q=Rifle%20Elementalist', '.stacking')
     assert.match(
@@ -180,14 +207,66 @@ try {
       /Multiplicative/,
     )
     assert.equal(await page.locator('.rankline').count(), 6)
+    assert.equal(await page.locator('.mod-preview .lit').count(), 5)
   })
   await check('Create, save and reopen a build', async () => {
-    await visit('#creator?q=Braton', '#slots')
+    await visit('#creator', '.paths')
+    assert.equal(await page.locator('main img,#gear-gallery').count(), 0)
+    await page.click('[href="#creator?kind=weapon"]')
+    await page.fill('#gear-query', 'Braton')
+    await page.click('#gear-gallery [href="#creator?q=Braton"]')
+    await page.waitForSelector('#slots')
+    assert.match(await page.locator('#version').innerText(), /PC \d+/)
     await page.fill('#title', 'Sample rifle')
     await page.fill('#find-mod', 'Serration')
+    await page.waitForSelector('[data-add="Serration"] .mod-card')
     await page.click('[data-add="Serration"]')
     await page.selectOption('[data-rank="0"]', '5')
+    assert.equal(await page.locator('[data-cell="0"] .lit').count(), 5)
+    await page.selectOption('[data-polarity="0"]', 'madurai')
+    assert.equal(await page.locator('[data-cell="0"] .drain').innerText(), '5')
+    await page.hover('[data-slot="0"]')
+    await page.waitForSelector('#atlas-hint')
+    assert.match(await page.locator('#atlas-hint').innerText(), /Rank 5 of 10/)
+    assert.match(
+      await page.locator('#atlas-hint').innerText(),
+      /Drain 5 \(base 9\)/,
+    )
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('#atlas-hint', { state: 'hidden' })
+    await page.click('#undo')
+    await page.click('#double')
+    assert.match(await page.locator('#capacity').innerText(), /21 capacity/)
+    assert.equal(
+      await page.locator('#double').getAttribute('aria-pressed'),
+      'false',
+    )
+    await page.click('#undo')
+    assert.equal(
+      await page.locator('#double').getAttribute('aria-pressed'),
+      'true',
+    )
     await page.fill('#about', '**Test** <script>throw 1</script>')
+    await page.click('[data-config="1"]')
+    assert.equal(await page.locator('[data-cell="0"] .mod-card').count(), 0)
+    assert.equal(await page.locator('#about').inputValue(), '')
+    await page.fill('#find-mod', 'Split Chamber')
+    await page.click('[data-add="Split Chamber"]')
+    await page.selectOption('#compare', 'config0')
+    await page.click('#strip')
+    assert.equal(await page.locator('#slots .mod-card').count(), 0)
+    await page.click('#undo')
+    assert.equal(
+      await page.locator('#slots .mod-name').innerText(),
+      'Split Chamber',
+    )
+    await page.click('[data-config="0"]')
+    assert.equal(
+      await page.locator('#slots .mod-name').innerText(),
+      'Serration',
+    )
+    assert.equal(await page.locator('[data-rank="0"]').inputValue(), '5')
+    await page.click('#read')
     assert.equal(await page.locator('#preview strong').innerText(), 'Test')
     assert.equal(await page.locator('#preview script').count(), 0)
     await page.click('#save-plan')
@@ -196,6 +275,38 @@ try {
     assert.equal(await page.locator('[data-rank="0"]').inputValue(), '5')
     assert.match(await page.locator('#capacity').innerText(), /51 capacity/)
   })
+  await check(
+    'Arsenal layout, polarity filters and expanded cards',
+    async () => {
+      await page.setViewportSize({ width: 1440, height: 1000 })
+      try {
+        await visit('#creator?q=Ash', '.powers')
+        const rect = (selector) => page.locator(selector).boundingBox()
+        const grid = await rect('.modfield')
+        assert.ok((await rect('.readouts')).x < grid.x)
+        assert.ok((await rect('.arcane-slots')).x >= grid.x + grid.width)
+        assert.ok((await rect('#picker')).y >= grid.y + grid.height)
+        await page.click('[data-mark="madurai"]')
+        await page.fill('#find-mod', 'Intensify')
+        await page.click('[data-add="Intensify"]')
+        await page.hover('[data-slot="0"]')
+        await page.waitForSelector('#atlas-hint .mod-preview')
+        assert.match(
+          await page.locator('#atlas-hint .mod-effect').innerText(),
+          /30% Ability Strength/,
+        )
+        await page.keyboard.press('Escape')
+        await page.hover('[data-power="Smoke Screen"]')
+        await page.waitForSelector('#atlas-hint')
+        assert.match(
+          await page.locator('#atlas-hint').innerText(),
+          /Smoke Screen/,
+        )
+      } finally {
+        await page.setViewportSize({ width: 390, height: 844 })
+      }
+    },
+  )
   await check('Item and wiki link', async () => {
     await visit('#items?q=Wisp%20Prime', '.detail')
     assert.match(

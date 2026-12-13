@@ -12,9 +12,12 @@ test('Each guide has a distinct HTTPS link to a credited source', () => {
   for (const guide of guides) {
     const url = new URL(guide.url)
     assert.ok(
-      ['overframe.gg', 'www.youtube.com', 'simarislabs.com'].includes(
-        url.hostname,
-      ),
+      [
+        'overframe.gg',
+        'www.youtube.com',
+        'simarislabs.com',
+        'pandaahh.com',
+      ].includes(url.hostname),
     )
     assert.equal(url.protocol, 'https:')
     assert.ok(guide.creator && guide.title)

@@ -1,5 +1,8 @@
+import { modCard, glyph, upgradeData } from './mod-card'
+import { upgrades } from './hints'
+import { choose } from './choose'
 import MarkdownIt from 'markdown-it'
-import { escape as e } from './shared'
+import { escape as e, art } from './shared'
 import {
   compute,
   capacity,
@@ -10,6 +13,8 @@ import {
   type Plan,
 } from './calculator'
 import { mechanics, overview } from './mechanics'
+import { loadPatches, currentPatch, patchLabel, atDate } from './patches'
+import { basePolarity, polarities, polarityState } from './calculator'
 
 const md = new MarkdownIt({ html: false, breaks: true })
 md.disable('image')
@@ -52,7 +57,7 @@ function signIn(base, plan?: Plan) {
   else sessionStorage.removeItem(resume)
   location.href = '/auth/login?for=builds'
 }
-async function gallery(host, params, thumb, base) {
+async function gallery(host, params, thumb, base, modIndex) {
   if (params.has('resume')) {
     const saved = sessionStorage.getItem(resume)
     sessionStorage.removeItem(resume)
@@ -72,12 +77,20 @@ async function gallery(host, params, thumb, base) {
     data.rows
       .map((row) => {
         const p = JSON.parse(row.plan)
-        return `<article class="panel public-plan"><a href="${e(hash(p))}">${thumb(p.gear)}<div><small>${e(p.gear)}</small><h2>${e(p.title)}</h2>${e(
-          p.slots
-            .filter((s) => s.name)
-            .map((s) => s.name)
-            .join(' · '),
-        )}</div></a><div class="actions">${
+        const stamp = patchLabel(
+          p.patch || atDate(new Date(row.created).toISOString().slice(0, 10)),
+        )
+        return `<article class="panel public-plan"><div class="plan-entry">${thumb(p.gear)}<div><a href="${e(hash(p))}"><small>${e(p.gear)} · ${stamp}${p.patch ? '' : ' (estimated)'}</small><h2>${e(p.title)}</h2></a><div class="mod-row">${p.slots
+          .filter((s) => s.name)
+          .map(
+            (s) =>
+              `<div class="shared-upgrade"><a href="#wiki?q=${encodeURIComponent(s.name)}">${
+                modIndex.has(s.name)
+                  ? modCard(modIndex.get(s.name), thumb(s.name), s)
+                  : `<span class="arcane-art" ${upgradeData(s.name, s)}>${thumb(s.name)}<b>${e(s.name)}</b><small>Rank ${s.rank}</small></span>`
+              }</a><button class="peek" aria-label="Details for ${e(s.name)}" type="button">i</button></div>`,
+          )
+          .join('')}</div></div></div><div class="actions">${
           row.mine
             ? '<button data-id="' +
               row.id +
@@ -93,7 +106,7 @@ async function gallery(host, params, thumb, base) {
       })
       .join('') || '<p>No builds published yet.</p>'
   }<div class="actions">${page ? '<a href="' + pager(page - 1) + '">Previous</a>' : ''}${data.more ? '<a href="' + pager(page + 1) + '">Next</a>' : ''}</div>`
-  host.querySelectorAll('button').forEach(
+  host.querySelectorAll('button[data-action], #login').forEach(
     (button) =>
       (button.onclick = async () => {
         const { action, id, value } = button.dataset
@@ -106,7 +119,7 @@ async function gallery(host, params, thumb, base) {
         try {
           button.disabled = true
           await request(base, { action, id, value: Number(value) })
-          await gallery(host, params, thumb, base)
+          await gallery(host, params, thumb, base, modIndex)
         } catch (err) {
           host.querySelector('[role=status]').textContent = err.message
           button.disabled = false
@@ -124,25 +137,41 @@ export async function editor(
   base,
   community,
   playerBuilds,
+  modIndex,
 ) {
   host.innerHTML =
     '<div class="actions"><a href="#creator">Create build</a><a href="#builds">Build directory</a></div>'
   try {
-    if (community) return await gallery(host, params, thumb, base)
+    await loadPatches()
+    if (community) return await gallery(host, params, thumb, base, modIndex)
     const gear = index.filter((x) =>
       ['Warframes', 'Primary', 'Secondary', 'Melee'].includes(x[1]),
     )
-    const list = await (await fetch('./data/planner.json')).json()
-    const mods = new Map<string, any>(list.map((m) => [m.name, m]))
+    const saved = readPlans()
+    if (!params.get('q') && !params.has('build'))
+      return choose(host, params.get('kind'), gear, thumb, saved, hash)
+    const mods = await upgrades()
+    const list = [...mods.values()]
     const incoming = params.has('build')
       ? JSON.parse(params.get('build'))
-      : newPlan(params.get('q') || 'Braton')
+      : newPlan(params.get('q'))
     if (!validPlan(incoming)) throw Error('Invalid build link.')
-    const plan: Plan = incoming
+    let plan: Plan = incoming
+    plan.level ??= 30
+    plan.stacked ??= false
     const row = gear.find((x) => x[0] === plan.gear)
     if (!row) throw Error('This gear is unavailable.')
     const item = await recordFor(row)
-    const saved = readPlans()
+    const frame = item.category === 'Warframes'
+    if (!params.has('build')) {
+      plan.patch = currentPatch()
+      plan.slots.forEach((s, i) => (s.polarity = basePolarity(item, i)))
+    } else {
+      plan.slots.forEach((s) => {
+        if (s.polarity == null)
+          s.polarity = s.match ? mods.get(s.name)?.polarity || '' : ''
+      })
+    }
     const el = (s: string): any => host.querySelector(s)
     const button = (id, title) =>
       '<button type="button" id="' + id + '">' + title + '</button>'
@@ -150,34 +179,94 @@ export async function editor(
     const available = plan.slots.map((_, i) =>
       list.filter((m) => fits(item, m, i)),
     )
-    const choices = gear
-      .map((x) => '<option value="' + e(x[0]) + '"></option>')
-      .join('')
-    host.innerHTML = `<div class="actions creator-links"><a href="#builds">Build directory</a>${playerBuilds ? '<a href="#community">Player builds</a>' : ''}</div>
- <div class="planner"><div>
- <section class="panel dossier loadout">${thumb(plan.gear)}<div><label>Equipment<input id="equipment" list="equipment-list" value="${e(plan.gear)}"></label><datalist id="equipment-list">${choices}</datalist>${button('swap', 'Start new build')}</div></section>
- <label>Build title<input id="title" maxlength="80" value="${e(plan.title)}" placeholder="Name your build"></label>
- <div class="build-range"><strong id="capacity"></strong><label><input id="double" type="checkbox" ${plan.double ? 'checked' : ''}> ${item.category === 'Warframes' ? 'Reactor' : 'Catalyst'}</label></div>
- <div id="slots"></div><div id="issues" role="status"></div>
- <div class="panel dossier" id="picker"><h3></h3><input id="find-mod" type="search" aria-label="Filter compatible upgrades" placeholder="Search by name or effect"><div id="options"></div></div>
- <label>About this build<textarea id="about" rows="6" maxlength="3000" placeholder="Explain the setup, rotation and alternatives.">${e(plan.about)}</textarea></label>
- <small>Markdown supports **bold**, lists, headings and links. Images and HTML are disabled.</small>
- <div class="prose" id="preview"></div>
- <div class="actions">${button('save-plan', 'Save locally')}${button('share-plan', 'Copy link')}${playerBuilds ? button('publish', base ? 'Open publishing on the Worker' : 'Publish build') : ''}</div><p role="status" id="feedback"></p>
- <div id="saved"></div></div>
- <aside><section class="panel dossier"><h2>Comparison</h2>${item.attacks?.length ? '<label>Attack<select id="attack">' + item.attacks.map((a, i) => '<option value="' + i + '">' + e(a.name) + '</option>').join('') + '</select></label>' : ''}<small>Compare against</small><select id="compare" aria-label="Compare against"></select><div id="numbers"></div><div id="warnings"></div></section><div id="detail"></div>${overview(item)}</aside></div>`
+    const categories = frame ? 'frame' : 'weapon'
+    const activeSlots = [9, 8, 10, 11, 0, 1, 2, 3, 4, 5, 6, 7].filter(
+      (i) => available[i].length || plan.slots[i].name,
+    )
+    const labels = ['A', 'B', 'C']
+    const configs: Plan[] = labels.map((label, i) => {
+      if (!i) return plan
+      const draft = newPlan(plan.gear)
+      draft.level = 30
+      draft.patch = currentPatch()
+      draft.stacked = false
+      draft.slots.forEach((s, j) => (s.polarity = basePolarity(item, j)))
+      draft.title = plan.gear + ' · Config ' + label
+      return draft
+    })
+    const histories: Plan[][] = labels.map(() => [])
+    let currentConfig = 0
+    let history = histories[0]
+    const special = (i: number) => i >= 8
+    const short = (v: string) =>
+      v ? v[0].toUpperCase() + v.slice(1) : 'Neutral'
+    const options = (values: string[]) =>
+      values
+        .map((v) => `<option value="${e(v)}">${e(short(v))}</option>`)
+        .join('')
+    const upgrade = frame ? 'Reactor' : 'Catalyst'
+    host.innerHTML = `<div class="workshop">
+    <div class="benchhead"><div class="equipment-art">${thumb(plan.gear)}</div><div class="identity"><small>${e(item.category)} · <span id="version"></span></small><h2>${e(plan.gear)}</h2><a href="#creator?kind=${categories}" id="swap">Change equipment</a></div>
+    <label class="plantitle">Build title<input id="title" maxlength="80" value="${e(plan.title)}" placeholder="Name this build"></label>
+    <div class="bench-actions">${button('share-plan', 'Copy link')}${button('save-plan', 'Save build')}${playerBuilds ? button('publish', 'Publish') : ''}</div></div>
+    <div class="jump">${['Slots', 'Upgrades', 'Stats'].map((name, i) => `<button data-jump="${['.capacity-strip', '#picker', '.totals'][i]}">${name}</button>`).join('')}</div>
+    <div id="feedback" role="status"></div>
+    <div class="desk">
+    <div class="readouts">
+    <section class="capacity-strip" aria-label="Mod capacity">
+    <div class="capacity-readout"><div><strong id="capacity" role="status"></strong><small id="spent"></small></div>
+    <meter id="meter" min="0" max="60" value="0" aria-label="Capacity used"></meter>
+    <small id="breakdown"></small></div>
+    <div class="power-controls">
+    <label>Base capacity<select aria-label="Base capacity" id="level">${Array.from({ length: 31 }, (_, i) => '<option ' + (plan.level === i ? 'selected' : '') + '>' + i + '</option>').join('')}</select></label>
+    <button id="double" type="button" aria-label="Orokin ${upgrade}" aria-pressed="${plan.double}"><img alt="" src="./scenes/Orokin${upgrade}.png"><span>Orokin ${upgrade}<small></small></span><i aria-hidden="true"></i></button>
+    </div></section>
+    <aside class="totals"><div class="stat-tools">${item.attacks?.length ? '<label>Attack<select id="attack">' + item.attacks.map((a, i) => '<option value="' + i + '">' + e(a.name) + '</option>').join('') + '</select></label>' : ''}
+    <label>Compare<select id="compare" aria-label="Compare against"></select></label></div>
+    <div id="numbers"></div>
+    ${item.abilities?.length ? `<div class="powers">${item.abilities.map(([title, description, image]) => `<button data-power="${e(title)}" data-description="${e(description)}" aria-label="${e(title)}">${image ? `<img class="thumb" src="${e(art(image))}" alt="">` : e(title)}</button>`).join('')}</div>` : ''}
+    <details class="math-notes"><summary>Calculation notes</summary><div id="warnings"></div></details></aside>
+    </div>
+    <div class="rack">
+    <div class="racktools">
+    <div class="configs" role="group" aria-label="Build configurations">${labels.map((x, i) => `<button data-config="${i}" aria-pressed="${i === 0}">Config ${x}</button>`).join('')}</div>
+    <span id="forma"></span>${button('auto', 'Auto-polarize')}${button('strip', 'Remove all')}${button('undo', 'Undo')}</div>
+    <div id="issues" role="status"></div><div id="slots"></div>
+    </div>
+    <section id="picker" class="bin"><div class="mod-search"><div class="bin-title"><h3></h3><small id="found"></small></div>
+    <small id="pick-hint"></small>
+    <input id="find-mod" type="search" aria-label="Filter compatible upgrades" placeholder="Find a mod or effect">
+    <div class="marks" role="group" aria-label="Polarity">${polarities.map((p) => `<button data-mark="${p}" title="${p ? short(p) : 'Any polarity'}" aria-label="${p ? short(p) : 'Any polarity'}" aria-pressed="${!p}">${glyph(p) || 'All'}</button>`).join('')}</div>
+    <div class="narrow"><select id="polar" aria-label="Filter by polarity"><option value="">Any polarity</option>${options(polarities.slice(1))}</select>
+    <select id="rare" aria-label="Filter by rarity"><option value="">All rarities</option>${options([...new Set<string>(list.map((m) => m.rarity).filter(Boolean))].sort())}</select>
+    <select id="order" aria-label="Sort upgrades"><option value="name">Name</option><option value="drain">Lowest drain</option><option value="high">Highest drain</option></select></div>
+    </div><div id="options"></div></section>
+    </div>
+    <div id="detail"></div>
+    <div class="notes-grid"><section class="writing"><div class="bin-title"><h2>About this build</h2><div>${button('write', 'Write')}${button('read', 'Preview')}</div></div>
+    <div id="compose"><textarea id="about" aria-label="About this build" rows="7" maxlength="3000" placeholder="Explain when to use this build and which mods you can swap.">${e(plan.about)}</textarea><small>Use **bold**, headings, lists and links. Images and HTML are disabled.</small></div>
+    <div class="prose" id="preview" hidden></div></section>
+    <div id="saved"></div></div><details class="base-info"><summary>Equipment details and base stats</summary>${overview(item)}</details>
+    </div>`
     const status = el('#feedback')
     function library() {
       el('#saved').innerHTML =
-        '<h2>Saved on this device</h2>' +
+        '<h2>Saved on this device</h2><small>Save each config separately. Links include the active config and its notes.</small>' +
         saved
           .map(
             (b, i) =>
-              `<div class="row"><a class="gold" href="${e(hash(b))}">${e(b.title || b.gear)} · ${e(b.gear)}</a><button data-remove="${i}">Delete</button></div>`,
+              `<div class="row"><a class="gold" href="${e(hash(b))}">${e(b.title || b.gear)} · ${e(b.gear)} · ${patchLabel(b.patch)}</a><button data-remove="${i}">Delete</button></div>`,
           )
           .join('')
       el('#compare').innerHTML =
         '<option value="">Unmodded</option>' +
+        labels
+          .map((x, i) =>
+            i === currentConfig
+              ? ''
+              : '<option value="config' + i + '">Config ' + x + '</option>',
+          )
+          .join('') +
         saved
           .map((b, i) =>
             b.gear === plan.gear
@@ -191,42 +280,125 @@ export async function editor(
           .join('')
     }
     function picker() {
-      el('#picker h3').textContent = slotName(active)
-      const q = el('#find-mod').value.trim().toLowerCase()
-      const results = available[active].filter((m) =>
-        (m.name + ' ' + m.ranks.at(-1).join(' ')).toLowerCase().includes(q),
-      )
+      for (const b of host.querySelectorAll('[data-mark]'))
+        b.setAttribute(
+          'aria-pressed',
+          String(b.dataset.mark === el('#polar').value),
+        )
+      el('#picker').classList.toggle('arcane-picker', active >= 10)
+      const current = plan.slots[active].name
+      const target = active < 8 ? 'slot ' + (active + 1) : slotName(active)
+      el('#picker h3').textContent =
+        (current ? 'Replace in ' : 'Add to ') + target
+      el('#pick-hint').textContent = current
+        ? 'Equipped · ' + current
+        : active >= 10
+          ? 'Choose a compatible Arcane.'
+          : 'Cards show max rank before slot discounts.'
+      el('#find-mod').placeholder =
+        active >= 10 ? 'Find an Arcane or effect' : 'Find a mod or effect'
+      const words = el('#find-mod').value.trim().toLowerCase().split(/\s+/)
+      const drain = (m) =>
+        capacity(m, { name: m.name, rank: m.ranks.length - 1, match: false })
+      const order = el('#order').value
+      const results = available[active]
+        .filter(
+          (m) =>
+            (!el('#polar').value || m.polarity === el('#polar').value) &&
+            (!el('#rare').value || m.rarity === el('#rare').value) &&
+            words.every((w) =>
+              (m.name + ' ' + m.ranks.at(-1).join(' '))
+                .toLowerCase()
+                .includes(w),
+            ),
+        )
+        .sort(
+          (a, b) =>
+            (order === 'name'
+              ? 0
+              : (drain(a) - drain(b)) * (order === 'high' ? -1 : 1)) ||
+            a.name.localeCompare(b.name),
+        )
+      el('#found').textContent =
+        results.length + (results.length === 1 ? ' result' : ' results')
+      el('#options').classList.toggle('card-tray', active < 10)
       el('#options').innerHTML =
         results
-          .slice(0, 60)
-          .map(
-            (m) =>
-              `<button data-add="${e(m.name)}">${thumb(m.name)}<span>${e(m.name)}<small>${e(m.ranks.at(-1).join(' · '))}</small></span></button>`,
-          )
-          .join('') || '<p>No compatible upgrades found.</p>'
-      if (results.length > 60)
-        el('#options').insertAdjacentHTML(
-          'beforeend',
-          '<small>Showing 60 of ' +
-            results.length +
-            '. Narrow your search.</small>',
-        )
+          .map((m) => {
+            const worn = plan.slots.findIndex((s) => s.name === m.name)
+            if (m.category === 'Mods')
+              return `<button data-add="${e(m.name)}" draggable="true" ${worn >= 0 ? 'disabled' : ''}>${modCard(m, thumb(m.name))}<small>${worn >= 0 ? 'Equipped · ' + slotName(worn) : e(m.ranks.at(-1).join(' · '))}</small></button>`
+            return `<button data-add="${e(m.name)}" ${upgradeData(m.name)} draggable="true" ${worn >= 0 ? 'disabled' : ''}>${thumb(m.name)}<span><b>${e(m.name)}</b><small>${e(m.ranks.at(-1).join(' · '))}</small><em>${worn >= 0 ? 'Equipped · ' + slotName(worn) : [m.polarity, m.rarity].filter(Boolean).map(short).join(' · ')}</em></span>${m.drain != null ? '<strong>' + Math.abs(drain(m)) + '</strong>' : ''}</button>`
+          })
+          .join('') || '<p>No matches. Try another search or filter.</p>'
+    }
+    function socket(i: number) {
+      const s = plan.slots[i],
+        m = mods.get(s.name)
+      const style = polarityState(s.polarity, m)
+      const face =
+        m?.category === 'Mods'
+          ? modCard(m, thumb(m.name), s)
+          : m
+            ? `<span class="arcane-art" ${upgradeData(m.name, s)}>${thumb(m.name)}<b>${e(s.name)}</b></span>`
+            : `<span class="vacant">${glyph(s.polarity)}${s.name ? e(s.name) : '+'}</span>`
+      return `<div class="cell ${active === i ? 'selected' : ''} ${special(i) ? 'utility-slot' : ''}" data-cell="${i}">
+      <span class="cell-head">${slotName(i)}${m ? `<button class="peek" aria-label="Details for ${e(s.name)}" type="button">i</button>` : ''}${s.name ? `<button class="clear-mod" data-clear="${i}" aria-label="Remove ${e(s.name)}">×</button>` : ''}</span>
+      <button data-slot="${i}" aria-label="${slotName(i)} · ${e(s.name || 'Empty')}" aria-pressed="${active === i}" draggable="${!!m}">${face}</button>
+      <div class="slot-controls">${m ? `<select data-rank="${i}" aria-label="${e(s.name)} rank">${m.ranks.map((_, j) => '<option value="' + j + '" ' + (s.rank === j ? 'selected' : '') + '>R' + j + '</option>').join('')}</select>` : ''}
+      ${i < 10 ? `<label class="pol-control ${style}" title="${short(s.polarity)}">${glyph(s.polarity)}<span>${short(s.polarity)}</span><select data-polarity="${i}" aria-label="${slotName(i)} polarity">${polarities.map((p) => '<option value="' + p + '" ' + (p === s.polarity ? 'selected' : '') + '>' + short(p) + '</option>').join('')}</select></label>` : ''}</div></div>`
     }
     function draw() {
       const attack = item.attacks?.[el('#attack')?.value || 0]
       const r = compute(item, plan, mods, attack)
-      el('#capacity').textContent = r.left + ' capacity left'
+      el('#capacity').textContent =
+        r.left < 0 ? -r.left + ' over capacity' : r.left + ' capacity left'
+      el('.capacity-strip').classList.toggle('excess', r.left < 0)
+      el('#double').setAttribute('aria-pressed', String(plan.double))
+      el('#double small').textContent = plan.double
+        ? 'Installed · +' + plan.level
+        : 'Install for +' + plan.level
+      const base = (plan.level ?? 30) * (plan.double ? 2 : 1)
+      const aura = plan.slots[9]
+      const max = base - capacity(mods.get(aura.name), aura)
+      el('#spent').textContent = max - r.left + ' / ' + max + ' used'
+      el('#breakdown').textContent = [
+        plan.level + ' base',
+        plan.double ? '+' + plan.level + ' ' + upgrade : '',
+        max > base ? '+' + (max - base) + ' Aura' : '',
+      ]
+        .filter(Boolean)
+        .join('  ')
+      el('#meter').max = Math.max(1, max)
+      el('#meter').value = Math.max(0, max - r.left)
+      el('#version').textContent = patchLabel(plan.patch)
+      el('#undo').disabled = !history.length
+      el('#auto').disabled = r.left >= 0
+      el('#auto').title = 'Match slot polarities until the build fits.'
+      const edits = activeSlots.filter(
+        (i) => i < 10 && plan.slots[i].polarity !== basePolarity(item, i),
+      ).length
+      el('#forma').textContent =
+        edits + ' polarity change' + (edits === 1 ? '' : 's')
       el('#issues').textContent = r.notes.join(' ')
-      el('#slots').innerHTML = plan.slots
-        .map((s, i) => {
-          const m = mods.get(s.name)
-          if (!available[i].length && !s.name) return ''
-          return `<div class="socket ${i === active ? 'selected' : ''}"><button data-slot="${i}" aria-pressed="${i === active}"><small>${slotName(i)}${m && m.drain != null ? ' · ' + capacity(m, s) : ''}</small>${m ? thumb(m.name) : '<span>+</span>'}${e(s.name || 'Choose')}</button>${m ? `<select data-rank="${i}" aria-label="${e(m.name)} rank">${m.ranks.map((_, j) => '<option value="' + j + '" ' + (j === s.rank ? 'selected' : '') + '>Rank ' + j + '</option>').join('')}</select>${m.drain != null ? '<label><input type="checkbox" data-match="' + i + '" ' + (s.match ? 'checked' : '') + '> Match polarity</label>' : ''}` : ''}${s.name ? '<button class="remove" data-clear="' + i + '" aria-label="Remove ' + e(s.name) + '">×</button>' : ''}</div>`
-        })
-        .join('')
+      el('#strip').disabled = !plan.slots.some((s) => s.name)
+      el('#slots').innerHTML =
+        `<div class="mounts"><div class="slotstrip">${activeSlots
+          .filter((i) => i === 8 || i === 9)
+          .map(socket)
+          .join('')}</div><div class="modfield">${activeSlots
+          .filter((i) => !special(i))
+          .map(socket)
+          .join('')}</div></div><div class="arcane-slots">${activeSlots
+          .filter((i) => i >= 10)
+          .map(socket)
+          .join('')}</div>`
+      const compare = el('#compare').value
       const against = compute(
         item,
-        saved[el('#compare').value] || newPlan(plan.gear),
+        compare.startsWith('config')
+          ? configs[Number(compare.slice(6))]
+          : saved[compare] || newPlan(plan.gear),
         mods,
         attack,
       )
@@ -239,6 +411,7 @@ export async function editor(
         )
         stacks = el('#stacks')
         stacks.querySelector('input').onchange = (event) => {
+          touch()
           plan.stacked = event.target.checked
           draw()
         }
@@ -249,7 +422,7 @@ export async function editor(
         Object.entries(r.stats)
           .map(
             ([k, v]) =>
-              `<div class="metric"><span>${e(k)}</span><small>${fmt(against.stats[k])}</small><b>${fmt(v)}</b></div>`,
+              `<div class="metric ${v > against.stats[k] ? 'higher' : v < against.stats[k] ? 'lower' : ''}"><span>${e(k)}</span><small>${fmt(against.stats[k])}</small><b>${fmt(v)}</b></div>`,
           )
           .join('') || '<p>Base stats are unavailable for this item.</p>'
       el('#warnings').innerHTML =
@@ -287,51 +460,203 @@ export async function editor(
     picker()
     draw()
     preview()
-    el('#title').oninput = (ev) => (plan.title = ev.target.value)
-    el('#about').oninput = (ev) => {
-      plan.about = ev.target.value
-      preview()
+    const dirty = new Set<number>()
+    function touch() {
+      dirty.add(currentConfig)
+      if (currentPatch()) plan.patch = currentPatch()
+      el('#version').textContent = patchLabel(plan.patch)
+      status.textContent = ''
     }
-    el('#double').onchange = (ev) => {
-      plan.double = ev.target.checked
+    function modify(fn) {
+      history.push(structuredClone(plan))
+      if (history.length > 40) history.shift()
+      fn()
+      touch()
       draw()
+      picker()
     }
-    el('#compare').onchange = draw
-    if (el('#attack')) el('#attack').onchange = draw
-    el('#find-mod').oninput = picker
-    el('#swap').onclick = () => {
-      const choice = gear.find(
-        (x) =>
-          x[0].toLowerCase() === el('#equipment').value.trim().toLowerCase(),
-      )
-      if (!choice) {
-        el('#equipment').setCustomValidity('Choose an item from the list.')
-        el('#equipment').reportValidity()
+    function select(i) {
+      active = i
+      for (const id of ['#find-mod', '#rare', '#polar']) el(id).value = ''
+      draw()
+      picker()
+      el('#options').scrollTop = 0
+      if (matchMedia('(max-width: 920px)').matches)
+        el('#picker').scrollIntoView({ block: 'start' })
+      else {
+        el('#find-mod').focus({ preventScroll: true })
+        el('#find-mod').scrollIntoView({ block: 'nearest' })
+      }
+    }
+    function equip(name, i) {
+      const m = mods.get(name)
+      if (!m || !fits(item, m, i) || plan.slots.some((s) => s.name === name)) {
+        el('#issues').textContent =
+          'Choose a compatible slot and use each upgrade once.'
         return
       }
-      if (
-        (plan.slots.some((s) => s.name) || plan.about || plan.title) &&
-        !confirm('Start over? Save this build first if you want to keep it.')
-      )
-        return
-      const next = '#creator?q=' + encodeURIComponent(choice[0])
-      if (location.hash === next) location.reload()
-      else location.hash = next
+      modify(() => {
+        plan.slots[i] = { ...plan.slots[i], name, rank: m.ranks.length - 1 }
+        active = i
+      })
     }
-    el('#equipment').oninput = () => el('#equipment').setCustomValidity('')
+    function showNotes(reading) {
+      el('#read').setAttribute('aria-pressed', String(reading))
+      el('#write').setAttribute('aria-pressed', String(!reading))
+      el('#compose').hidden = reading
+      el('#preview').hidden = !reading
+      if (reading) preview()
+    }
+    showNotes(!!plan.about)
+    el('#write').onclick = () => showNotes(false)
+    el('#read').onclick = () => showNotes(true)
+    el('#title').oninput = (ev) => {
+      plan.title = ev.target.value
+      touch()
+    }
+    el('#about').oninput = (ev) => {
+      plan.about = ev.target.value
+      touch()
+      preview()
+    }
+    el('#double').onclick = () => modify(() => (plan.double = !plan.double))
+    el('#level').onchange = (ev) =>
+      modify(() => (plan.level = Number(ev.target.value)))
+    el('#compare').onchange = draw
+    if (el('#attack')) el('#attack').onchange = draw
+    for (const id of ['#find-mod', '#rare', '#polar', '#order'])
+      el(id).oninput = () => {
+        picker()
+        el('#options').scrollTop = 0
+      }
+    el('#swap').onclick = (ev) => {
+      if (dirty.size && !confirm('Discard your unsaved changes?'))
+        ev.preventDefault()
+    }
+    el('#undo').onclick = () => {
+      if (!history.length) return
+      Object.assign(plan, history.pop(), {
+        title: plan.title,
+        about: plan.about,
+      })
+
+      el('#level').value = plan.level ?? 30
+      touch()
+      draw()
+      picker()
+    }
+    el('#auto').onclick = () =>
+      modify(() => {
+        const slots = activeSlots.filter((i) => plan.slots[i].name && i < 10)
+        const saving = (i) => {
+          const s = plan.slots[i],
+            m = mods.get(s.name)
+          return m?.polarity
+            ? capacity(m, s) - capacity(m, { ...s, polarity: m.polarity })
+            : 0
+        }
+        for (const i of slots.sort((a, b) => saving(b) - saving(a))) {
+          if (compute(item, plan, mods).left >= 0) break
+          if (saving(i) > 0)
+            plan.slots[i].polarity = mods.get(plan.slots[i].name).polarity
+        }
+      })
     el('#slots').onchange = (ev) => {
       const t = ev.target
-      if (t.dataset.rank != null)
-        plan.slots[t.dataset.rank].rank = Number(t.value)
-      if (t.dataset.match != null) plan.slots[t.dataset.match].match = t.checked
-      draw()
+      const i = Number(t.dataset.rank ?? t.dataset.polarity)
+      modify(() => {
+        active = i
+        if (t.dataset.rank != null) plan.slots[i].rank = Number(t.value)
+        else plan.slots[i].polarity = t.value
+      })
+      el(
+        t.dataset.rank != null
+          ? '[data-rank="' + i + '"]'
+          : '[data-polarity="' + i + '"]',
+      ).focus({ preventScroll: true })
     }
-    el('.planner').onclick = (ev) => {
+    el('#strip').onclick = () =>
+      modify(() => {
+        plan.slots.forEach((s) => {
+          s.name = ''
+          s.rank = 0
+        })
+        active = 0
+        for (const id of ['#find-mod', '#rare', '#polar']) el(id).value = ''
+      })
+    const desk = el('.workshop')
+    let drag
+    desk.ondragstart = (ev) => {
+      const b = ev.target.closest('button')
+      if (!b || b.disabled) return ev.preventDefault()
+      drag = b.dataset
+      ev.dataTransfer.setData('text/plain', drag.add || drag.slot)
+    }
+    desk.ondragend = () => (drag = null)
+    desk.ondragover = (ev) => {
+      if (drag && ev.target.closest('[data-cell]')) ev.preventDefault()
+    }
+    desk.ondrop = (ev) => {
+      const dest = ev.target.closest('[data-cell]')
+      if (!dest || !drag) return
+      ev.preventDefault()
+      const i = Number(dest.dataset.cell),
+        j = Number(drag.slot)
+      if (drag.add) equip(drag.add, i)
+      else if (i !== j) {
+        const a = plan.slots[i],
+          b = plan.slots[j]
+        if (
+          !mods.has(b.name) ||
+          !fits(item, mods.get(b.name), i) ||
+          (a.name && (!mods.has(a.name) || !fits(item, mods.get(a.name), j)))
+        ) {
+          el('#issues').textContent = 'These slots are incompatible.'
+          return
+        }
+        modify(() => {
+          plan.slots[i] = { ...b, polarity: a.polarity }
+          plan.slots[j] = { ...a, polarity: b.polarity }
+          active = i
+        })
+      }
+      drag = null
+    }
+    desk.onclick = (ev) => {
       const b = ev.target.closest('button')
       if (!b) return
+      if (b.dataset.jump)
+        return el(b.dataset.jump).scrollIntoView({ block: 'start' })
+      if (b.hasAttribute('data-mark')) {
+        el('#polar').value = b.dataset.mark
+        picker()
+        el('#options').scrollTop = 0
+        return
+      }
+      if (b.hasAttribute('data-config')) {
+        const next = Number(b.dataset.config)
+        if (next === currentConfig) return
+        currentConfig = next
+        plan = configs[next]
+        history = histories[next]
+        for (const tab of host.querySelectorAll('[data-config]'))
+          tab.setAttribute('aria-pressed', String(tab === b))
+        el('#title').value = plan.title
+        el('#level').value = plan.level
+        el('#about').value = plan.about
+        showNotes(!!plan.about)
+        status.textContent = ''
+        active = 0
+        for (const id of ['#find-mod', '#rare', '#polar']) el(id).value = ''
+        library()
+        draw()
+        picker()
+        preview()
+        return
+      }
       const { slot, clear, add, remove } = b.dataset
       if (remove != null) {
-        if (confirm('Delete this saved build?')) {
+        if (confirm('Delete this saved build?'))
           try {
             const next = saved.filter((_, i) => i !== Number(remove))
             localStorage.setItem(key, JSON.stringify(next))
@@ -341,26 +666,16 @@ export async function editor(
           } catch {
             status.textContent = 'Could not update browser storage.'
           }
-        }
-        return
-      }
-      if (slot != null || clear != null) {
-        active = Number(slot ?? clear)
-        if (clear != null)
-          plan.slots[active] = { name: '', rank: 0, match: false }
-        el('#find-mod').value = ''
-        picker()
-        draw()
-        if (slot != null) el('#find-mod').focus()
-      }
-      if (add) {
-        plan.slots[active] = {
-          name: add,
-          rank: mods.get(add).ranks.length - 1,
-          match: false,
-        }
-        draw()
-        el('#slots').scrollIntoView({ block: 'nearest' })
+      } else if (slot != null) select(Number(slot))
+      else if (clear != null)
+        modify(() => {
+          active = Number(clear)
+          Object.assign(plan.slots[active], { name: '', rank: 0 })
+        })
+      else if (add) {
+        equip(add, active)
+        if (matchMedia('(max-width: 920px)').matches)
+          el('[data-cell="' + active + '"]').scrollIntoView({ block: 'center' })
       }
     }
     el('#save-plan').onclick = () => {
@@ -378,7 +693,9 @@ export async function editor(
         saved.splice(0, saved.length, ...rows)
         library()
         draw()
-        status.textContent = 'Build saved in this browser.'
+        dirty.delete(currentConfig)
+        status.textContent =
+          'Config ' + labels[currentConfig] + ' saved in this browser.'
       } catch {
         status.textContent = 'Could not save. Copy the link instead.'
       }

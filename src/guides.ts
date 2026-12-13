@@ -1,4 +1,37 @@
 import { community } from './community.ts'
+import { atDate } from './patches.ts'
+const published: Record<string, string> = {
+  'https://www.youtube.com/watch?v=5Ql-3xog6dg': '2026-12-11',
+  'https://www.youtube.com/watch?v=DK-TO4AO96o': '2025-11-14',
+  'https://simarislabs.com/builds/Lz2yTBwEKo': '2026-11-11',
+}
+// Page creation and revision dates from the author's build index.
+const collections = [
+  ['Titania', 'Titania', 5, '02-03', '09-07'],
+  ['Saryn', 'Saryn', 7, '02-03', '09-07'],
+  ['Uriel', 'Uriel', 1, '02-03', '09-07'],
+  ['Volt', 'Volt', 10, '02-03', '09-07'],
+  ['Sevagoth', 'Sevagoth', 4, '02-03', '09-07'],
+  ['Mesa', 'Mesa', 4, '02-02', '09-07'],
+  ['Torid', 'torid', 2, '03-09', '03-09'],
+  ['Mirage', 'mirage', 7, '02-02', '06-15'],
+  ['Wisp', 'wisp', 4, '02-03', '06-12'],
+  ['Khora', 'khora', 4, '02-02', '06-14'],
+  ['Gyre', 'gyre', 4, '02-01', '06-07'],
+  ['Xaku', 'xaku', 2, '02-03', '06-12'],
+  ['Nova', 'nova', 3, '02-02', '06-14'],
+  ['Gauss', 'gauss', 5, '02-01', '06-07'],
+  ['Caliban', 'Caliban', 2, '01-31', '11-16'],
+  ['Burston', 'burston', 2, '02-24', '07-16'],
+  ['Nekros', 'Nekros', 2, '02-02', '09-07'],
+  ['Hildryn', 'Hildryn', 3, '02-01', '11-14'],
+  ['Ocucor', 'ocucor', 2, '03-24', '03-24'],
+  ['Voruna', 'Voruna', 4, '02-03', '09-07'],
+  ['Wukong', 'wukong', 3, '02-02', '06-13'],
+  ['Panzer Vulpaphyla', 'vulpaphyla-panzer', 3, '02-15', '06-07'],
+  ['Dual Toxocyst', 'doubles-toxocyste', 2, '03-21', '03-21'],
+  ['Cedo', 'cedo', 2, '02-24', '02-24'],
+] as const
 // Curated links. Votes are observations from public Overframe pages, not live totals.
 export const reviewed = 'Dec 11, 2026'
 function guide(
@@ -9,6 +42,8 @@ function guide(
   forma: number | null,
   path: string,
   votes?: number,
+  posted = published[path],
+  updated?: string,
 ) {
   const url = path.startsWith('https://')
     ? path
@@ -19,8 +54,24 @@ function guide(
       ? 'Overframe'
       : host === 'www.youtube.com'
         ? 'YouTube'
-        : 'Simaris Labs'
-  return { item, title, creator, style, forma, url, source, votes }
+        : host === 'pandaahh.com'
+          ? 'Pandaahh'
+          : 'Simaris Labs'
+  return {
+    item,
+    title,
+    creator,
+    style,
+    forma,
+    url,
+    source,
+    votes,
+    posted,
+    updated,
+    get patch() {
+      return atDate(posted)
+    },
+  }
 }
 export const guides = [
   guide(
@@ -236,6 +287,19 @@ export const guides = [
     6,
     '1089378/nekros-prime/nekros-prime-roar-desecrate-steel-path-level-cap-farm/',
   ),
+  ...collections.map(([name, slug, count, created, updated]) =>
+    guide(
+      name,
+      count === 1 ? 'Single build' : count + ' builds',
+      'Pandaahh',
+      'Collection',
+      null,
+      'https://pandaahh.com/warframe/en/builds/' + slug,
+      undefined,
+      '2026-' + created,
+      '2026-' + updated,
+    ),
+  ),
   ...community.map(([item, creator, forma, style, path, focus]) =>
     guide(item, focus || style, creator, style, forma, path),
   ),
@@ -281,12 +345,20 @@ export function selectGuides(
       (!params.get('type') || types.get(g.item) === params.get('type')) &&
       (!params.get('style') || g.style === params.get('style')) &&
       (!params.get('source') || g.source === params.get('source')) &&
+      (!params.get('patch') ||
+        (params.get('patch') === 'unknown'
+          ? !g.patch
+          : g.patch.split('.')[0] === params.get('patch'))) &&
       (!params.get('max') ||
         (g.forma != null && g.forma <= Number(params.get('max')))) &&
       (!params.has('saved') || saved.has(g.url))
     )
   })
   switch (params.get('sort')) {
+    case 'recent':
+      return result.sort((a, b) =>
+        (b.posted || '').localeCompare(a.posted || ''),
+      )
     case 'forma':
       return result.sort(
         (a, b) => (a.forma ?? Infinity) - (b.forma ?? Infinity),
