@@ -59,3 +59,12 @@
     animation: atlas-arrive .2s ease-out;
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes rank-step {
+    35% { scale: 1.25; filter: brightness(1.6); }
+  }
+  .mod-preview .rank-changed { animation: rank-step .23s ease-out; }
+  .rank-controls:focus-within output { color: var(--gold); }
+  button.rankline { transition: box-shadow .16s ease-out; }
+}

@@ -131,17 +131,16 @@ export function overview(x) {
   if (!x) return ''
   const ranks = x.ranks || []
   const last = ranks.length - 1
+  const selectable = x.category === 'Mods' && last > 0
+  const cost = (i) => x.drain == null ? '' : x.drain < 0 ? '+' + (-x.drain + i) : x.drain + i
+  const costLabel = x.drain == null ? '' : x.drain < 0 ? 'Capacity' : 'Drain'
   const rankLine = (i) =>
     '<b>' +
     i +
     '</b><span>' +
     ranks[i].map(e).join('<br>') +
     '</span><b>' +
-    (x.drain != null
-      ? x.drain < 0
-        ? '+' + (-x.drain + i)
-        : x.drain + i
-      : '') +
+    cost(i) +
     '</b>'
   return (
     (last >= 0
@@ -162,8 +161,16 @@ export function overview(x) {
         '<details><summary>All ranks' +
         (x.drain != null ? ' and capacity' : '') +
         '</summary>' +
+        (selectable
+          ? '<div class="rank-head"><span>Rank</span><span>Effect</span><span>' +
+            costLabel +
+            '</span></div>'
+          : '') +
         ranks
-          .map((_, i) => '<div class="rankline">' + rankLine(i) + '</div>')
+          .map((_, i) => selectable
+            ? `<button type="button" class="rankline" aria-pressed="${i === last}" aria-label="Preview rank ${i}, ${e(ranks[i].join(', '))} ${costLabel} ${cost(i)}">${rankLine(i)}</button>`
+            : '<div class="rankline">' + rankLine(i) + '</div>',
+          )
           .join('') +
         '</details></section>'
       : '') +

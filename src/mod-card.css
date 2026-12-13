@@ -238,19 +238,32 @@
   flex: 0 0 auto;
   width: min(224px, 100%);
 }
-.mod-preview label {
-  display: flex;
+.rank-controls {
+  display: grid;
+  grid-template-columns: 40px 1fr 40px;
   align-items: center;
-  justify-content: center;
-  gap: 5px;
-  font-size: 16px;
-  margin: 10px 0;
+  text-align: center;
+  margin-top: 8px;
+  font-variant-numeric: tabular-nums;
 }
-.mod-preview input {
-  min-width: 0;
-  flex: 1;
+.rank-controls button {
   padding: 0;
-  margin: 0 0 0 8px;
+  height: 40px;
+  font-size: 23px;
+  color: var(--gold);
+}
+.rank-controls [aria-disabled="true"] {
+  color: var(--muted);
+  opacity: .55;
+  cursor: default;
+}
+.rank-controls input {
+  grid-column: 1 / -1;
+  min-width: 0;
+  width: 100%;
+  height: 36px;
+  padding: 0;
+  margin: 0;
   accent-color: var(--gold);
 }
 .mod-preview output,

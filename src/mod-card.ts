@@ -21,7 +21,7 @@ export function glyph(p: string) {
 export function upgradeData(name: string, slot?: Slot) {
   return `data-upgrade="${e(name)}"${slot ? ` data-level="${slot.rank}" data-socket="${e(slot.polarity ?? (slot.match ? 'match' : ''))}"` : ''}`
 }
-export function modCard(m, art: string, slot?: Slot, full = false) {
+function rankState(m, slot?: Slot) {
   const max = m.maxRank ?? Math.max(0, (m.ranks?.length || 1) - 1)
   const rank = slot?.rank ?? max
   const cost =
@@ -30,9 +30,6 @@ export function modCard(m, art: string, slot?: Slot, full = false) {
       : capacity(m, slot ?? { rank, name: m.name, match: false })
   const tint = polarityState(slot?.polarity, m)
   const value = cost == null ? '' : cost < 0 ? '+' + Math.abs(cost) : cost
-  const tier = ['Common', 'Uncommon', 'Rare', 'Legendary'].includes(m.rarity)
-    ? m.rarity
-    : ''
   const desc = [
     m.name,
     m.rarity,
@@ -43,6 +40,13 @@ export function modCard(m, art: string, slot?: Slot, full = false) {
   ]
     .filter(Boolean)
     .join(' · ')
+  return { max, rank, tint, value, desc }
+}
+export function modCard(m, art: string, slot?: Slot, full = false) {
+  const { max, rank, tint, value, desc } = rankState(m, slot)
+  const tier = ['Common', 'Uncommon', 'Rare', 'Legendary'].includes(m.rarity)
+    ? m.rarity
+    : ''
   const long = m.name.length > 25 ? 'long' : m.name.length > 17 ? 'medium' : ''
   return `<span class="mod-card ${tier} ${long}" ${full ? '' : upgradeData(m.name, slot)} role="img" aria-label="${e(desc)}">
  <span class="foil"><span class="painting">${art}</span>
@@ -56,25 +60,47 @@ export function inspectMod(m, thumb) {
   const rank = m.maxRank ?? m.ranks.length - 1
   if (!m.ranks?.length)
     return `<div class="mod-preview">${modCard(m, thumb(m.name), undefined, true)}<small>Max rank ${rank} · No rank breakdown</small></div>`
-  return `<div class="mod-preview">${modCard(m, thumb(m.name), undefined, true)}${rank > 0 ? `<label>Rank <output>${rank}</output><input aria-label="Preview mod rank" type="range" min="0" max="${rank}" value="${rank}"></label>` : ''}</div>`
+  return `<div class="mod-preview">${modCard(m, thumb(m.name), undefined, true)}${rank > 0 ? `<div class="rank-controls">
+    <button type="button" aria-label="Decrease rank">−</button>
+    <output>Rank ${rank} of ${rank}</output>
+    <button type="button" aria-label="Increase rank" aria-disabled="true">+</button>
+    <input aria-label="Preview mod rank" type="range" min="0" max="${rank}" value="${rank}"></div>` : ''}</div>`
 }
-export function bindPreview(host, m, thumb) {
+export function bindPreview(host, m) {
   const slider = host.querySelector('.mod-preview input')
   if (!slider) return
-  slider.oninput = () => {
-    const rank = slider.valueAsNumber
-    const preview = slider.closest('.mod-preview')
-    preview.querySelector('output').value = rank
-    preview.querySelector('.mod-card').outerHTML = modCard(
-      m,
-      thumb(m.name),
-      { name: m.name, rank, match: false },
-      true,
-    )
+  const preview = slider.closest('.mod-preview')
+  const [lower, higher] = preview.querySelectorAll('.rank-controls button')
+  const rows = host.querySelectorAll('button.rankline')
+  const max = Number(slider.max)
+  let current = slider.valueAsNumber
+  const select = (rank: number) => {
+    if (rank === current || rank < 0 || rank > max) return
+    const previous = current
+    current = rank
+    slider.valueAsNumber = rank
+    lower.setAttribute('aria-disabled', String(rank === 0))
+    higher.setAttribute('aria-disabled', String(rank === max))
+    preview.querySelector('output').value = 'Rank ' + rank + ' of ' + max
+    rows[previous]?.setAttribute('aria-pressed', 'false')
+    rows[rank]?.setAttribute('aria-pressed', 'true')
+    const { value, desc } = rankState(m, { name: m.name, rank, match: false })
+    preview.querySelector('.mod-card').setAttribute('aria-label', desc)
+    preview.querySelector('.drain').innerHTML = value + glyph(m.polarity)
+    preview.querySelector('.mod-effect').innerHTML = m.ranks[rank].map(e).join('<br>') || e(m.type)
+    preview.querySelectorAll('.pips i').forEach((pip, i) => {
+      const changed = (i < previous) !== (i < rank)
+      pip.classList.toggle('lit', i < rank)
+      pip.classList.toggle('rank-changed', changed)
+    })
     const effect = host.querySelector('.rank-effect')
     if (effect) {
       effect.querySelector('h3').textContent = 'Rank ' + rank
       effect.querySelector('p').innerHTML = m.ranks[rank].map(e).join('<br>')
     }
   }
+  lower.onclick = () => select(current - 1)
+  higher.onclick = () => select(current + 1)
+  slider.oninput = () => select(slider.valueAsNumber)
+  rows.forEach((row, i) => (row.onclick = () => select(i)))
 }

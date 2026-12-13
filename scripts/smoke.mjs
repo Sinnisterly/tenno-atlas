@@ -222,6 +222,13 @@ try {
     )
     assert.equal(await page.locator('.rankline').count(), 6)
     assert.equal(await page.locator('.mod-preview .lit').count(), 5)
+    await page.getByText('All ranks and capacity', { exact: true }).click()
+    await page.locator('button.rankline').nth(2).click()
+    assert.equal(await page.locator('.mod-preview input').inputValue(), '2')
+    assert.equal(await page.locator('.mod-preview .drain').innerText(), '6')
+    await page.getByRole('button', { name: 'Decrease rank' }).press('Enter')
+    assert.equal(await page.locator('.mod-preview .lit').count(), 1)
+    assert.match(await page.locator('.rankline[aria-pressed=true]').innerText(), /30% Status Damage/)
   })
   await check('Create, save and reopen a build', async () => {
     await visit('#creator', '.paths')

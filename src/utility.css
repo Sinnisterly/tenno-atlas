@@ -216,3 +216,29 @@
     gap: 4px 10px;
   }
 }
+
+.rank-head {
+  display: grid;
+  grid-template-columns: 36px 1fr auto;
+  gap: 12px;
+  padding: 9px 10px;
+  font-size: 14px;
+  color: var(--muted);
+}
+button.rankline {
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  padding: 10px;
+  min-height: 44px;
+  background: none;
+  outline-offset: -2px;
+}
+button.rankline:hover { background: #ffffff08; }
+button.rankline[aria-pressed="true"] {
+  background: linear-gradient(90deg, #eac58b20, #eac58b08);
+  box-shadow: inset 3px 0 var(--gold);
+}
+button.rankline[aria-pressed="true"] b { color: var(--gold); }

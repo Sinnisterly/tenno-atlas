@@ -1256,7 +1256,7 @@ async function route() {
     if (id !== version) return
     host.innerHTML = content
     if (host.querySelector('.mod-preview input')) {
-      bindPreview(host, previewRecord, thumb)
+      bindPreview(host, previewRecord)
     }
     if (page === 'wiki') fieldGuides(host, params, query, thumb)
     const listing = $('[data-trade]')
