@@ -214,7 +214,7 @@
   overflow: visible;
 }
 .workshop .cell-head {
-  height: 20px;
+  height: 24px;
   line-height: 1;
   color: #e3e8ef;
   position: relative;
@@ -238,8 +238,9 @@
 .workshop .selected .cell-head {
   color: var(--gold);
 }
-.cell .clear-mod {
-  height: 20px;
+.cell .clear-mod:focus-visible {
+  outline-offset: -2px;
+  background: #552f27;
 }
 .workshop .cell [data-slot] {
   flex: 0;

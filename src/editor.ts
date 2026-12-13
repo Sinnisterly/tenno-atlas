@@ -150,7 +150,18 @@ export async function editor(
     const saved = readPlans()
     if (!params.get('q') && !params.has('build'))
       return choose(host, params.get('kind'), gear, thumb, saved, hash)
-    const mods = await upgrades()
+    host.insertAdjacentHTML('beforeend', '<p role="status">Loading mods and Arcanes...</p>')
+    const loading = host.querySelector('[role="status"]')
+    const mods = await upgrades().catch(() => null)
+    if (!mods) {
+      loading.textContent = 'Could not load mods and Arcanes. '
+      const retry = document.createElement('button')
+      retry.textContent = 'Try again'
+      retry.onclick = () => editor(host, params, index, recordFor, thumb, base, community, playerBuilds, modIndex)
+      loading.append(retry)
+      return
+    }
+    loading.remove()
     const list = [...mods.values()]
     const incoming = params.has('build')
       ? JSON.parse(params.get('build'))
@@ -695,12 +706,14 @@ export async function editor(
             status.textContent = 'Could not update browser storage.'
           }
       } else if (slot != null) select(Number(slot))
-      else if (clear != null)
+      else if (clear != null) {
         modify(() => {
           active = Number(clear)
           Object.assign(plan.slots[active], { name: '', rank: 0 })
         })
-      else if (add) {
+        if (ev.detail === 0)
+          el('[data-slot="' + active + '"]').focus({ preventScroll: true })
+      } else if (add) {
         equip(add, active, ev.detail === 0)
         if (matchMedia('(max-width: 920px)').matches)
           el('[data-cell="' + active + '"]').scrollIntoView({ block: 'center' })

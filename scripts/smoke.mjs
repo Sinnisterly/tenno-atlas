@@ -296,6 +296,13 @@ try {
           /30% Ability Strength/,
         )
         await page.keyboard.press('Escape')
+        await page.locator('[data-cell="0"] .clear-mod').press('Enter')
+        assert.equal(
+          await page.evaluate(() => document.activeElement.getAttribute('aria-label')),
+          'Mod 1 · Empty',
+        )
+        await page.click('#undo')
+        await page.waitForSelector('[data-cell="0"] .mod-card')
         await page.hover('[data-power="Smoke Screen"]')
         await page.waitForSelector('#atlas-hint')
         assert.match(
