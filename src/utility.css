@@ -1,0 +1,381 @@
+.upgrade {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0 0;
+}
+.upgrade .thumb {
+  height: 72px;
+  width: 64px;
+  object-fit: contain;
+}
+.upgrade h2 {
+  margin: 0;
+}
+.inner.creator:not(.rotations) {
+  max-width: 1160px;
+}
+.planner label:has(input[type='checkbox']) {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+}
+.planner input[type='checkbox'] {
+  margin: 0;
+}
+.planner .build-range {
+  margin: 14px 0;
+}
+.planner .socket label {
+  line-height: 1.15;
+}
+.creator #results .build-range,
+.creator #results .socket {
+  font-size: 16px;
+}
+.inner.creator,
+.inner.rotations,
+.inner.community {
+  max-width: 1160px;
+}
+.creator-links {
+  margin: 0 0 20px;
+}
+.dossier,
+.wiki-sections,
+.public-plan {
+  padding: 20px;
+  margin: 14px 0;
+  overflow-wrap: anywhere;
+}
+.dossier p,
+.wiki-sections p {
+  margin: 6px 0 12px;
+  color: #c7ccd4;
+  line-height: 1.4;
+}
+.dossier h3,
+.prose h3 {
+  margin: 16px 0 6px;
+}
+.dossier h2,
+.public-plan h2 {
+  margin: 4px 0 12px;
+}
+.dossier small,
+.wiki-credit,
+.metric small,
+.statline dt,
+.planner small {
+  color: #b8bec8;
+  font-size: 15px;
+}
+.dossier details,
+.wiki-sections details,
+.ability,
+.stage,
+.metric,
+.rankline {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+.dossier summary,
+.wiki-sections summary {
+  color: var(--gold);
+  cursor: pointer;
+}
+.wiki-sections {
+  margin: 0;
+  padding: 0 6px;
+}
+.wiki-credit {
+  display: block;
+  margin: 5px 0 18px;
+}
+.wiki-credit a,
+.prose a {
+  color: var(--gold);
+  text-decoration: underline;
+}
+.stacking {
+  background: #23252a;
+  border-left: 3px solid var(--gold);
+  padding: 15px;
+  margin: 14px 0;
+}
+.stacking strong,
+.stage strong,
+.metric b,
+#capacity {
+  color: var(--gold);
+}
+.statline {
+  display: flex;
+  gap: 12px 24px;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+}
+.statline dd {
+  margin: 0;
+  font-size: 20px;
+  text-transform: capitalize;
+}
+.statline:empty {
+  display: none;
+}
+.activity-grid,
+.planner {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 24px 0;
+}
+.activity-grid .dossier {
+  margin: 0;
+}
+.activity-grid .entry {
+  padding: 10px 0;
+  font-size: 16px;
+}
+.activity-grid .entry b {
+  text-align: right;
+  white-space: normal;
+}
+.activity-grid .entry span {
+  white-space: normal;
+}
+.stage,
+.ability,
+.loadout,
+.public-plan > a {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  min-width: 0;
+}
+.stage strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+}
+.stage .thumb,
+.ability .thumb {
+  width: 58px;
+  height: 58px;
+  flex: none;
+  object-fit: contain;
+}
+.stage p {
+  font-size: 16px;
+  margin-bottom: 0;
+}
+.planner {
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 24px;
+}
+.planner .loadout,
+.planner aside > .dossier:first-child {
+  margin-top: 0;
+}
+.planner label {
+  display: block;
+  color: #c7ccd4;
+}
+.planner input:not([type='checkbox']),
+.planner textarea,
+.planner select {
+  width: 100%;
+  min-width: 0;
+  margin: 5px 0;
+  color: var(--paper);
+  background: #121419;
+  border: 1px solid #434850;
+  border-radius: 6px;
+  padding: 10px;
+  font: inherit;
+}
+.planner input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--gold);
+  vertical-align: middle;
+}
+.planner textarea {
+  resize: vertical;
+}
+.loadout .thumb,
+.public-plan .thumb {
+  width: 124px;
+  height: 124px;
+  object-fit: contain;
+}
+.loadout div {
+  flex: 1;
+  min-width: 0;
+}
+#slots {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.socket {
+  background: #191c21;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  text-align: center;
+  position: relative;
+  padding: 6px;
+  overflow-wrap: anywhere;
+}
+.socket.selected {
+  border-color: var(--gold);
+}
+.socket [data-slot] {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  width: 100%;
+  font-size: 16px;
+  padding: 5px;
+  border: 0;
+  background: transparent;
+  white-space: normal;
+}
+.socket [data-slot] span,
+.socket .thumb {
+  width: 100%;
+  height: 70px;
+  object-fit: contain;
+  color: var(--gold);
+  font-size: 38px;
+  line-height: 68px;
+}
+.socket .remove {
+  position: absolute;
+  right: 3px;
+  top: 28px;
+  padding: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #11141ae6;
+}
+.socket label,
+.socket select,
+.socket small {
+  font-size: 14px;
+}
+.socket select {
+  padding: 6px;
+}
+#issues,
+#feedback {
+  color: var(--gold);
+  margin: 10px 0;
+}
+#options {
+  max-height: 310px;
+  overflow: auto;
+}
+#options button {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  text-align: left;
+  white-space: normal;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  width: 100%;
+  padding: 10px;
+}
+#options .thumb {
+  width: 48px;
+  height: 52px;
+  object-fit: contain;
+  flex: none;
+}
+#options small {
+  display: block;
+}
+.metric,
+.rankline {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 12px;
+  align-items: center;
+}
+.rankline {
+  grid-template-columns: 36px 1fr auto;
+}
+.prose,
+.planner aside,
+#saved {
+  overflow-wrap: anywhere;
+}
+.prose h1,
+.prose h2 {
+  font-size: 24px;
+  margin: 15px 0;
+}
+.prose pre {
+  white-space: pre-wrap;
+}
+.prose ul,
+.prose ol {
+  padding-left: 24px;
+}
+.prose {
+  margin: 12px 0;
+}
+@media (max-width: 980px) {
+  #slots {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 780px) {
+  .activity-grid,
+  .planner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dossier {
+    padding: 15px;
+  }
+  .stage .thumb,
+  .ability .thumb {
+    width: 40px;
+    height: 40px;
+  }
+  .stage {
+    align-items: start;
+  }
+  .loadout .thumb,
+  .public-plan .thumb {
+    width: 80px;
+    height: 80px;
+  }
+  .planner .actions,
+  .creator-links {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 480px) {
+  #slots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .activity-grid .entry {
+    grid-template-columns: 36px 1fr;
+  }
+  .activity-grid .entry b {
+    grid-column: 2;
+    text-align: left;
+  }
+  .activity-grid .entry {
+    gap: 4px 10px;
+  }
+  .planner .build-range {
+    flex-wrap: wrap;
+  }
+}

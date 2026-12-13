@@ -1,6 +1,8 @@
 import { events } from './events.ts'
 import { catalog, lookup } from './data.ts'
-import { wiki, cardQuery, findItems } from '../src/shared.ts'
+import { community } from './community.ts'
+import { stacking } from '../src/mechanics.ts'
+import { cardQuery, findItems } from '../src/shared.ts'
 const discordAPI = 'https://discord.com/api/v10'
 const feeds = ['baro', 'updates', 'weekly']
 const json = Response.json.bind(Response)
@@ -86,8 +88,24 @@ async function command(payload, env, origin) {
     ({ item: 'items', drops: 'items' }[key] || key) +
     '?' +
     options
-  if (key === 'wiki')
-    return message('Warframe Wiki', 'Search for ' + name, wiki(name), config)
+  if (key === 'wiki') {
+    const item = await lookup('item', options, env).catch(() => null)
+    if (item?.name?.toLowerCase() !== name.toLowerCase())
+      return message('Warframe Wiki', 'Search for ' + name, url, config)
+    return message(
+      item.name,
+      [
+        item.info,
+        item.ranks?.at(-1)?.join(' · '),
+        stacking(item.name)?.slice(0, 3).join(' · '),
+        item.drops?.[0]?.join(' · '),
+      ]
+        .filter(Boolean)
+        .join('\n') || 'Open the guide for details.',
+      url,
+      config,
+    )
+  }
   const data = await lookup(key === 'rotations' ? 'world' : key, options, env)
   if (key === 'profile') {
     const c = options.has('view')
@@ -148,6 +166,16 @@ async function command(payload, env, origin) {
         data.voidTrader?.location,
         data.archonHunt?.boss,
         data.sortie?.boss,
+        ...(data.sortie?.variants || []).map(
+          (v, i) =>
+            i + 1 + '. ' + v.missionType + ' · ' + v.node + ' · ' + v.modifier,
+        ),
+        ...(data.voidTrader?.inventory || [])
+          .slice(0, 3)
+          .map(
+            (v) =>
+              v.item + ' · ' + v.ducats + ' ducats · ' + v.credits + ' credits',
+          ),
         data.steelPath?.currentReward?.name,
         ...data.fissures
           .filter((x) => Date.parse(x.expiry) > Date.now())
@@ -164,6 +192,8 @@ async function command(payload, env, origin) {
     data.name,
     [
       key === 'item' ? data.info : '',
+      key === 'item' ? data.ranks?.at(-1)?.join(' · ') : '',
+      key === 'item' ? stacking(data.name)?.slice(0, 3).join(' · ') : '',
       data.ducats ? data.ducats + ' Ducats' : '',
       rows
         .slice(0, 3)
@@ -340,13 +370,14 @@ export async function discord(req, env, ctx) {
       },
     })
   if (pathname === '/auth/login') {
-    const id = crypto.randomUUID()
+    const builds = q.get('for') === 'builds'
+    const id = (builds ? 'builds-' : '') + crypto.randomUUID()
     return redirect(
       'https://discord.com/oauth2/authorize?' +
         new URLSearchParams({
           client_id: env.DISCORD_ID,
           response_type: 'code',
-          scope: 'identify guilds',
+          scope: builds ? 'identify' : 'identify guilds',
           redirect_uri: callback,
           state: id,
         }),
@@ -372,13 +403,23 @@ export async function discord(req, env, ctx) {
     await env.DB.prepare('INSERT INTO sessions VALUES(?,?,?)')
       .bind(id, (await token.json<any>()).access_token, Date.now() + 3600000)
       .run()
-    return redirect(origin + '/#admin', id)
+    return redirect(
+      origin +
+        (cookie.startsWith('builds-') ? '/#community?resume=1' : '/#admin'),
+      id,
+    )
   }
   const session =
     cookie &&
     (await env.DB.prepare('SELECT token FROM sessions WHERE id=? AND expires>?')
       .bind(cookie, Date.now())
       .first())
+  if (pathname === '/api/community') {
+    const account = session
+      ? await call('/users/@me', 'Bearer ' + session.token)
+      : null
+    return community(req, env, account?.id)
+  }
   if (!session)
     return json({ error: 'Sign in to manage servers.' }, { status: 401 })
   const bot = 'Bot ' + env.BOT_TOKEN

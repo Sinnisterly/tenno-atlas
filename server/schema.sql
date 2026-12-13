@@ -4,3 +4,6 @@ CREATE TABLE IF NOT EXISTS deliveries (guild TEXT, event TEXT, state TEXT, sent 
 
 CREATE TABLE IF NOT EXISTS profiles (guild TEXT, member TEXT, player TEXT NOT NULL, PRIMARY KEY(guild,member));
 CREATE INDEX IF NOT EXISTS delivery_age ON deliveries(sent);
+CREATE TABLE IF NOT EXISTS builds (id TEXT PRIMARY KEY, author TEXT NOT NULL, plan TEXT NOT NULL, created INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS builds_author ON builds(author);
+CREATE TABLE IF NOT EXISTS votes (build TEXT REFERENCES builds(id) ON DELETE CASCADE, voter TEXT NOT NULL, value INTEGER NOT NULL CHECK(value IN (-1,1)), PRIMARY KEY(build,voter));

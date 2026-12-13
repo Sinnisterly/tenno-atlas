@@ -1,4 +1,5 @@
 import { profileUrl, readProfile } from '../src/direct-profile.ts'
+import { quotes } from '../src/prices.ts'
 import { advanceCycles } from './cycles.ts'
 import { highlight } from './notes.ts'
 import { findItems, playerCards } from '../src/shared.ts'
@@ -198,10 +199,13 @@ export async function lookup(path, q, env) {
         checked: prices.headers.get('x-checked'),
       }
     }
-    const orders = (await r.json()).data[side]
-      .sort((a, b) => (side === 'buy' ? -1 : 1) * (a.platinum - b.platinum))
-      .slice(0, 3)
-    return { orders, slug: item[1], checked: r.headers.get('x-checked'), side }
+    const result = quotes((await r.json()).data[side], side, rank)
+    return {
+      ...result,
+      slug: item[1],
+      checked: r.headers.get('x-checked'),
+      side,
+    }
   }
   const index = await catalog(env, path === 'profile' ? 'gear' : 'index')
   if (path === 'profile') {

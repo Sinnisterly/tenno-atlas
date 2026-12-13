@@ -1,4 +1,32 @@
 import { escape as e } from './shared'
+export async function passive(host: HTMLElement) {
+  const el = host.querySelector<HTMLElement>('.passive:empty')
+  if (!el) return
+  const title = el.dataset.frame.replace(/ (Prime|Umbra)$/, '') + '/Abilities'
+  const q = new URLSearchParams({
+    action: 'query',
+    prop: 'extracts',
+    explaintext: '1',
+    redirects: '1',
+    format: 'json',
+    titles: title,
+  })
+  try {
+    const r = await fetch('https://wiki.warframe.com/api.php?' + q, {
+      signal: AbortSignal.timeout(5000),
+      referrerPolicy: 'no-referrer',
+    })
+    const page: any = Object.values((await r.json()).query.pages)[0]
+    const body = page.extract?.split('== Passive ==')[1]?.split(/\n==/)[0]
+    if (body)
+      el.innerHTML =
+        '<h3>Passive</h3><p>' +
+        e(clip(body, 350)) +
+        '</p><a class="gold" href="https://wiki.warframe.com/w/' +
+        encodeURIComponent(page.title.replaceAll(' ', '_')) +
+        '#Passive">Wiki passive ↗</a>'
+  } catch {}
+}
 export async function wikiTitles(
   query: string,
   signal?: AbortSignal,
@@ -84,19 +112,44 @@ export async function guide(
     }
     const text = page.extract || ''
     const intro = text.split(/\n==/)[0].replace(/^Release Date:[^\n]*\n/i, '')
-    const how = text
-      .split(/^== (?:Acquisition|Obtaining|Sources|Drop Locations) ==\s*$/im)[1]
-      ?.split(/\n==/)[0]
-    const description = clip((acquisition && how?.trim()) || intro)
-    if (!description || !target.isConnected) return
+    const sections = [
+      ...text.matchAll(
+        /^== ([^=\n]+) ==[ \t]*$([\s\S]*?)(?=^== |(?![\s\S]))/gm,
+      ),
+    ]
+      .map(([, title, body]) => [
+        title.trim(),
+        clip(body.replace(/^={3,} (.+?) ={3,}$/gm, '$1. '), 520),
+      ])
+      .filter(
+        ([title, body]) =>
+          body.length > 25 &&
+          !/gallery|trivia|history|references|see also|bugs|media|external links/i.test(
+            title,
+          ),
+      )
+    const description = clip(intro, 420)
+    if ((!description && !sections.length) || !target.isConnected) return
     const url =
       'https://wiki.warframe.com/w/' +
       encodeURIComponent(page.title.replaceAll(' ', '_'))
     const photo = page.thumbnail?.source
+    const note = text
+      .split(/^== Notes ==/m)[1]
+      ?.split(/^== /m)[0]
+      ?.split('\n')
+      .find((line) => /\b(?:additive|multiplicative)(?:ly)?\b/i.test(line))
+    const hint = target.parentElement.querySelector('.wiki-stacking')
+    if (hint && note)
+      hint.innerHTML =
+        '<div class="stacking"><strong>Stacking · Wiki notes</strong><p>' +
+        e(clip(note, 410)) +
+        '</p><a class="gold" href="' +
+        url +
+        '#Notes">Full notes ↗</a></div>'
     target.innerHTML =
       '<a class="reference panel" href="' +
       url +
-      (acquisition && how?.trim() ? '#Acquisition' : '') +
       '">' +
       (!acquisition && photo?.startsWith('https://wiki.warframe.com/')
         ? '<img alt="" src="' + e(photo) + '">'
@@ -105,7 +158,30 @@ export async function guide(
       e(page.title) +
       ' ↗</small><p>' +
       e(description) +
-      '</p></div></a>'
+      '</p></div></a>' +
+      (sections.length
+        ? '<div class="wiki-sections">' +
+          sections
+            .map(
+              ([title, body]) =>
+                '<details ' +
+                (/^(Acquisition|Obtaining|Sources)$/i.test(title)
+                  ? 'open'
+                  : '') +
+                '><summary>' +
+                e(title) +
+                '</summary><p>' +
+                e(body) +
+                '</p><a class="gold" href="' +
+                url +
+                '#' +
+                encodeURIComponent(title.replaceAll(' ', '_')) +
+                '">Full section ↗</a></details>',
+            )
+            .join('') +
+          '</div>'
+        : '') +
+      '<small class="wiki-credit">Excerpts from Warframe Wiki contributors · <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/">CC BY-NC-SA 3.0</a></small>'
   } catch {
     // The catalog and direct wiki link remain available during an outage.
   }

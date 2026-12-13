@@ -31,6 +31,14 @@ const read = (group) =>
   )
 const parts = new Map(read('Components').map((x) => [x.uniqueName, x]))
 const items = new Map()
+function clean(s) {
+  if (!s || /\|\w+\|/.test(s)) return undefined
+  return s
+    .replace(/<DT_\w+_COLOR>/g, '')
+    .replace(/<DT_(\w+)>/g, '$1')
+    .replace(/<[^>]*>/g, '')
+    .replace(/\u2014/g, ', ')
+}
 function add(x, name, category, parent, cost) {
   if (!name || name.includes('undefined') || items.has(name)) return
   const components = (x.components || [])
@@ -49,6 +57,67 @@ function add(x, name, category, parent, cost) {
     parent,
     image: x.imageName,
     id: x.uniqueName,
+    type: x.type,
+    rarity: x.rarity,
+    compat: x.compatName,
+    drain: x.baseDrain,
+    polarity: x.polarity,
+    exilus: x.isExilus || x.isUtility,
+    projectiles: x.multishot,
+    attacks: x.attacks
+      ?.filter((a) => a.name && a.damage)
+      .map((a) => ({
+        name: a.name,
+        damage: a.damage,
+        crit: a.crit_chance,
+        mult: a.crit_mult,
+        status: a.status_chance,
+        speed: a.speed,
+      })),
+    set: x.modSet ? name.split(' ')[0] : undefined,
+    ranks: x.levelStats?.map((level) => [
+      ...new Set(
+        level.stats
+          ?.flatMap((line) =>
+            line
+              .replace(/<DT_(\w+?)_COLOR>/g, '')
+              .replace(/<DT_(\w+)>/g, '$1')
+              .split(/\\n|\n/),
+          )
+          .map(clean)
+          .filter(Boolean),
+      ),
+    ]),
+    passive: clean(x.passiveDescription),
+    abilities: x.abilities?.map((a) => [
+      a.name,
+      clean(a.description),
+      a.imageName,
+    ]),
+    stats: x.abilities
+      ? {
+          Health: x.health,
+          Shields: x.shield,
+          Armor: x.armor,
+          Energy: x.power,
+          Sprint: x.sprintSpeed,
+        }
+      : x.damage
+        ? {
+            Damage: x.damage.total,
+            'Crit chance': Math.round(x.criticalChance * 1000) / 10 + '%',
+            'Crit multiplier': x.criticalMultiplier + '×',
+            'Status chance': Math.round(x.procChance * 1000) / 10 + '%',
+            'Fire rate': x.fireRate,
+            Magazine: x.magazineSize,
+            Reload: x.reloadTime,
+          }
+        : undefined,
+    damage:
+      x.damage &&
+      Object.fromEntries(
+        Object.entries(x.damage).filter(([key, v]) => key !== 'total' && v > 0),
+      ),
     info: parent
       ? name.endsWith(' Blueprint')
         ? 'Use this blueprint in the Foundry to craft ' +
@@ -100,7 +169,14 @@ for (const group of [
   'Gear',
   'Fish',
 ]) {
-  for (const x of read(group)) add(x, x.name, group)
+  const entries = read(group)
+  if (group === 'Mods')
+    entries.sort(
+      (a, b) =>
+        Number(/(?:Beginner|Intermediate|Expert)$/.test(a.uniqueName)) -
+        Number(/(?:Beginner|Intermediate|Expert)$/.test(b.uniqueName)),
+    )
+  for (const x of entries) add(x, x.name, group)
 }
 for (const x of read('Misc'))
   if (
@@ -165,6 +241,39 @@ for (const record of items.values()) {
 }
 const out = 'public/data/'
 mkdirSync(out, { recursive: true })
+await import('./prices.mjs')
+writeFileSync(
+  out + 'planner.json',
+  JSON.stringify(
+    [...items.values()]
+      .filter(
+        (x) => x.ranks?.length && ['Mods', 'Arcanes'].includes(x.category),
+      )
+      .map(
+        ({
+          name,
+          category,
+          type,
+          compat,
+          drain,
+          polarity,
+          exilus,
+          set,
+          ranks,
+        }) => ({
+          name,
+          category,
+          type,
+          compat,
+          drain,
+          polarity,
+          exilus,
+          set,
+          ranks,
+        }),
+      ),
+  ),
+)
 writeFileSync(out + 'releases.json', JSON.stringify(featured))
 writeFileSync(out + 'places.json', JSON.stringify(places))
 writeFileSync(out + 'trades.json', JSON.stringify(trades))

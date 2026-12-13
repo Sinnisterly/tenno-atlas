@@ -6,6 +6,16 @@ const read = (file) =>
 const index = new Map(read('index').map(([name, , bucket]) => [name, bucket]))
 const record = (name) => read(index.get(name)).find((x) => x.name === name)
 assert.ok(index.size > 7500)
+assert.ok(
+  record('Serration').ranks.length >= 11,
+  'Standard Serration ranks are missing',
+)
+assert.ok(
+  record('Rifle Elementalist')
+    .ranks.at(-1)
+    .some((x) => x.includes('Status Damage')),
+)
+assert.ok(read('planner').length > 1000)
 for (const { name } of tau) {
   const item = record(name)
   assert.ok(item.how && item.parts.length >= 3, name)

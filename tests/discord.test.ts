@@ -49,6 +49,43 @@ function fixture() {
   return { db, env, interaction }
 }
 
+test('Community login only asks for identity and binds a verified session', async (t) => {
+  const { db, env } = fixture()
+  const start = await discord(
+    new Request(origin + '/auth/login?for=builds'),
+    env,
+    {},
+  )
+  const q = new URL(start.headers.get('location')).searchParams
+  assert.equal(q.get('scope'), 'identify')
+  const cookie = start.headers.get('set-cookie').split(';')[0]
+  const callback = (state) =>
+    discord(
+      new Request(origin + '/auth/callback?code=sample&state=' + state, {
+        headers: { cookie },
+      }),
+      env,
+      {},
+    )
+  assert.equal((await callback('wrong')).status, 403)
+  t.mock.method(globalThis, 'fetch', async (url) =>
+    Response.json(
+      url.endsWith('/oauth2/token')
+        ? { access_token: 'example' }
+        : { id: 'reader' },
+    ),
+  )
+  const signed = await callback(q.get('state'))
+  assert.equal(signed.headers.get('location'), origin + '/#community?resume=1')
+  const headers = { cookie: signed.headers.get('set-cookie').split(';')[0] }
+  const gallery = await discord(
+    new Request(origin + '/api/community', { headers }),
+    env,
+    {},
+  )
+  assert.equal((await gallery.json()).signedIn, true)
+  db.close()
+})
 test('Signed ping, altered payload, and private guild-scoped profile shortcuts', async () => {
   const { db, interaction } = fixture()
   assert.deepEqual(await (await interaction({ type: 1 })).json(), { type: 1 })

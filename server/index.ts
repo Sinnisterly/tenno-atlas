@@ -39,6 +39,7 @@ export default {
           { headers },
         )
       if (
+        url.pathname === '/api/community' ||
         url.pathname.startsWith('/auth/') ||
         url.pathname.startsWith('/api/admin/') ||
         action === 'interactions'

@@ -1,5 +1,9 @@
 Tenno Atlas privacy
 
+Saved builds stay in this browser. Build links include your gear, mods, title and full notes. Anyone with the link can read them. Leave private information out of your notes.
+
+Publishing and voting use Discord sign-in on the site's Worker. The host stores a Discord user ID with each published build and vote. Readers see build details and the total score. The host can see individual votes. Select the same vote again to remove it. Removing your build deletes its votes. Public links that others copied may still work.
+
 If a PC account ID lookup fails, the API can request that profile directly from Warframe. Opening your Warframe data sends the ID to Warframe. Profile text you paste into Tenno Atlas is processed in your browser and is not uploaded.
 
 Build favorites are saved in this browser. Opening a community guide takes you to the original site. Build links from profile cards include only matching gear names.

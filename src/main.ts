@@ -4,10 +4,14 @@ import '@fontsource/source-sans-3/latin-400.css'
 import '@fontsource/source-sans-3/latin-600.css'
 import './style.css'
 import './directory.css'
+import { priceBand } from './prices'
+import './utility.css'
+import { activities } from './activities'
+import { overview } from './mechanics'
 import { profileUrl, readProfile } from './direct-profile'
 import { directory } from './builds'
 import { matchGear, gearDirectory } from './guides'
-import { guide, wikiTitles } from './guide'
+import { guide, wikiTitles, passive } from './guide'
 import {
   Search,
   Globe2,
@@ -64,6 +68,7 @@ const icon = (name: string) => '<i data-lucide="' + name + '"></i>'
 const base = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
 let marketEnabled = false
 let guideOnly = false
+let playerBuilds = false
 
 const images = new Map<string, string>()
 const places = new Map<string, string>()
@@ -324,6 +329,9 @@ async function world() {
         return `<a href="#rotations?cycle=${key}" class="cycle c${i}" style="background-image:linear-gradient(0deg,#080b10f5,transparent 100%),url('./${image}')"><h3>${label}</h3><div><span>${icon(symbol)}${e(cap(c?.state))}</span>${c?.expiry ? '<strong>' + (c.estimated ? '≈ ' : '') + timer(c.expiry) + '</strong>' : ''}</div></a>`
       })
       .join('')
+    const expanded = [...host.querySelectorAll('details[open]')].map(
+      (x) => x.id,
+    )
     const weekly = [
       ['Archon Hunt', data.archonHunt?.boss],
       ['Sortie', data.sortie?.boss],
@@ -348,6 +356,7 @@ async function world() {
       ) +
       `<div class="cycles">${sections}</div>
  ${params.get('cycle') ? '<p><a class="gold" href="' + wiki(cycles.find((c) => c[0] === params.get('cycle'))?.[1] || 'Open World') + '">Open region guide ↗</a></p>' : ''}
+ ${more ? activities(data, thumb, timer, live) : '<a href="#rotations" class="more">Sortie missions, restrictions and trader stock ' + icon('arrow-right') + '</a>'}
  <div class="columns"><div>${section('orbit', 'Void fissures', '<select aria-label="Filter fissure tier" id="tier">' + ['All tiers', ...new Set(fissures.map((x) => x.tier))].map((x) => '<option ' + (x === tier ? 'selected' : '') + '>' + e(x) + '</option>').join('') + '</select>')}
  <div class="panel" id="missions"></div>${more ? '' : '<a class="more" href="#rotations">All rotations ' + icon('arrow-right') + '</a>'}</div>
  <div>${section('clock-3', 'Void Trader')}<a href="${wiki("Baro Ki'Teer")}" class="baro panel"><h3>Baro Ki'Teer</h3><p>${e(baro.location)}</p><small>${live ? 'Departs' : 'Arrives'} in</small>${timer(live ? baro.expiry : baro.activation)}</a>
@@ -363,6 +372,10 @@ async function world() {
    )
    .join('')}</div></div></div>
  ${more ? section('moon', 'Nightwave') + '<div class="panel">' + (data.nightwave?.activeChallenges || []).map((x) => '<div class="row">' + e(x.desc) + '<b>' + e(x.reputation) + ' standing</b></div>').join('') + '</div>' : ''}`
+    expanded.forEach((key) => {
+      const el = document.getElementById(key) as HTMLDetailsElement
+      if (el) el.open = true
+    })
     function show() {
       const rows = fissures.filter(
         (x) => tier === 'All tiers' || x.tier === tier,
@@ -517,8 +530,8 @@ async function items() {
       Number(record.bpCost).toLocaleString('en-US') +
       ' credits</b>.</div></div>'
     : ''
-  return `<div class="panel detail">${image ? '<img src="' + art(image) + '" alt="">' : icon('layers')}<div><small>${category}${ducats ? ' · ' + ducats + ' Ducats' : ''}</small><h2>${e(name)}</h2><p>${e(info || '')}</p><div class="facts">${e(facts.join(' · '))}</div><div class="actions"><a href="${wiki(subject)}">Wiki ↗</a>${parent ? '<a href="' + link('items', parent) + '">' + e(parent) + '</a>' : ''}${builds ? '<a href="' + e(builds) + '">Builds</a>' : ''}<a hidden data-trade="${e(market)}" href="${link('market', market)}">Market</a></div></div></div>
- ${purchase}${official(record)}<div id="guide" data-title="${e(subject)}"></div>
+  return `<div class="panel detail">${image ? '<img src="' + art(image) + '" alt="">' : icon('layers')}<div><small>${category}${ducats ? ' · ' + ducats + ' Ducats' : ''}</small><h2>${e(name)}</h2><p>${e(info || '')}</p><div class="facts">${e(facts.join(' · '))}</div><div class="actions"><a href="${wiki(subject)}">Wiki ↗</a>${parent ? '<a href="' + link('items', parent) + '">' + e(parent) + '</a>' : ''}${builds ? '<a href="' + e(builds) + '">Builds</a>' : ''}${['Warframes', 'Primary', 'Secondary', 'Melee'].includes(category) ? '<a href="' + link('creator', name) + '">Create build</a>' : ''}<a hidden data-trade="${e(market)}" href="${link('market', market)}">Market</a></div></div></div>
+ ${overview(record)}${purchase}${official(record)}<div id="guide" data-title="${e(subject)}"></div>
  ${parts.length ? section('layers', 'Components') + itemLinks(parts.map((n, i) => [n, record.sources?.[i] || 'Details'])) : ''}
  ${rewards.length ? section('layers', 'Relic rewards') + '<div class="actions levels">' + refinements.map((r) => '<a ' + (name.endsWith(' ' + r) ? 'aria-current="page" ' : '') + 'href="' + link('relic', root + ' ' + r) + '">' + r + '</a>').join('') + '</div>' + itemLinks(rewards.map(([n, ch]) => [n, ch + '%'])) : ''}
  ${drops.length ? section('orbit', 'Drop locations') : ''}${
@@ -665,6 +678,15 @@ async function market() {
     e(possible[0][0]) +
     '</h2></div>'
   if (result.guide) {
+    const history = await fetch('./data/prices.json')
+      .then((r) => r.json())
+      .catch(() => ({}))
+    const bucket = Math.floor(Date.now() / 21600000)
+    const samples = Object.entries(history)
+      .filter(([k]) => +k > bucket - 28 && +k <= bucket)
+      .map(([, row]) => row[possible[0][0].toLowerCase()])
+      .filter((v) => Number.isFinite(v) && v > 0)
+    const band = priceBand(samples)
     const parts = trades.filter(
       (x) =>
         possible[0][0].endsWith(' Set') &&
@@ -684,7 +706,22 @@ async function market() {
           e(result.previousVolume) +
           '</b></p>'
         : '') +
-      '<p>Check Warframe.market for live buy and sell orders.</p><a class="gold" href="https://warframe.market/items/' +
+      (band
+        ? '<h3>Typical price · ' +
+          Number(band.center.toFixed(2)) +
+          ' platinum</h3><p>' +
+          band.low +
+          ' to ' +
+          band.high +
+          ' platinum after excluding ' +
+          band.excluded +
+          ' unusual averages from ' +
+          band.count +
+          ' snapshots over the past week.</p>'
+        : '<p>' +
+          samples.length +
+          ' of 5 snapshots needed for a typical price.</p>') +
+      '<p>WFInfo provides averages without individual orders. The typical price uses the median of recent snapshots. Check live offers before trading.</p><a class="gold" href="https://warframe.market/items/' +
       e(result.slug) +
       '">View orders ↗</a></div>' +
       (parts.length ? section('layers', 'Part averages') + choices(parts) : '')
@@ -693,6 +730,15 @@ async function market() {
   return (
     headline +
     filters +
+    (result.band
+      ? '<p>Median ' +
+        result.band.center +
+        ' platinum · ' +
+        result.band.count +
+        ' quotes · ' +
+        result.band.excluded +
+        ' outliers excluded</p>'
+      : '<p>Too few comparable orders for an outlier check.</p>') +
     '<div class="panel">' +
     (result.orders
       .map(
@@ -1007,6 +1053,8 @@ async function route() {
   const title =
     pages[page] ||
     {
+      creator: 'Build creator',
+      community: 'Player builds',
       wiki: 'Wiki search',
       rotations: 'Live rotations',
       discord: 'Discord',
@@ -1029,7 +1077,32 @@ async function route() {
   const host = $('#results')
   try {
     let content = ''
-    if (page === 'builds') return directory(host, params, index, thumb)
+    if (page === 'builds') {
+      directory(host, params, index, thumb)
+      host.insertAdjacentHTML(
+        'afterbegin',
+        '<div class="actions creator-links"><a href="#creator">Create build</a>' +
+          (playerBuilds ? '<a href="#community">Player builds</a>' : '') +
+          '</div>',
+      )
+      return
+    }
+    if (page === 'creator' || page === 'community') {
+      const { editor } = await import('./editor')
+      if (host.isConnected)
+        await editor(
+          host,
+          params,
+          index,
+          recordFor,
+          thumb,
+          base,
+          page === 'community',
+          playerBuilds,
+        )
+      void passive(host)
+      return
+    }
     if (page === 'rotations') {
       host.id = 'world'
       return world()
@@ -1039,7 +1112,15 @@ async function route() {
       const match = query && index.find((row) => row[0] === query)
       const record = match ? await recordFor(match) : null
       content = query
-        ? '<div id="guide" data-title="' +
+        ? (record?.ranks
+            ? '<div class="upgrade">' +
+              thumb(record.name) +
+              '<h2>' +
+              e(record.name) +
+              '</h2></div>' +
+              overview(record)
+            : '') +
+          '<div id="guide" data-title="' +
           e(query) +
           '"></div>' +
           official(record) +
@@ -1054,6 +1135,7 @@ async function route() {
               icon('chevron-right') +
               '</span></a>'
             : '') +
+          (record?.ranks ? '' : overview(record)) +
           (await wikiDrops(record)) +
           '<a class="more" href="' +
           wiki(query) +
@@ -1103,6 +1185,7 @@ async function route() {
     if (id !== version) return
     host.innerHTML = content
     const listing = $('[data-trade]')
+    void passive(host)
     if (marketEnabled && listing)
       void priceCatalog()
         .then((rows) => {
@@ -1319,6 +1402,7 @@ Promise.all([
     releases = news
     for (const [name, , , file] of data) if (file) images.set(name, file)
     guideOnly = !!config.priceGuide
+    playerBuilds = !!config.discord
     marketEnabled = config.market || guideOnly
     index = data
     route()

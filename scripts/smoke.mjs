@@ -165,6 +165,37 @@ try {
     }
   })
   await check('Rotations', () => visit('#rotations', '#world .cycle'))
+  await check('Mission details and vendor panels', async () => {
+    await page.waitForSelector('#trader')
+    assert.match(
+      await page.locator('.activity-grid').innerText(),
+      /Steel Path Honors/,
+    )
+    assert.match(await page.locator('.activity-grid').innerText(), /Sortie/)
+  })
+  await check('Mod ranks and damage stacking', async () => {
+    await visit('#wiki?q=Rifle%20Elementalist', '.stacking')
+    assert.match(
+      await page.locator('.stacking').first().innerText(),
+      /Multiplicative/,
+    )
+    assert.equal(await page.locator('.rankline').count(), 6)
+  })
+  await check('Create, save and reopen a build', async () => {
+    await visit('#creator?q=Braton', '#slots')
+    await page.fill('#title', 'Sample rifle')
+    await page.fill('#find-mod', 'Serration')
+    await page.click('[data-add="Serration"]')
+    await page.selectOption('[data-rank="0"]', '5')
+    await page.fill('#about', '**Test** <script>throw 1</script>')
+    assert.equal(await page.locator('#preview strong').innerText(), 'Test')
+    assert.equal(await page.locator('#preview script').count(), 0)
+    await page.click('#save-plan')
+    await page.click('#saved a')
+    await page.waitForSelector('[data-rank="0"]')
+    assert.equal(await page.locator('[data-rank="0"]').inputValue(), '5')
+    assert.match(await page.locator('#capacity').innerText(), /51 capacity/)
+  })
   await check('Item and wiki link', async () => {
     await visit('#items?q=Wisp%20Prime', '.detail')
     assert.match(
