@@ -88,8 +88,17 @@ export function extend(items, drops, featured) {
     const row = create(entry.name, entry.category, entry.image)
     row.how = entry.how
     row.source = entry.url
-    for (const [suffix, how] of Object.entries(entry.parts || {}))
-      attach(row, entry.name + ' ' + suffix, how)
+    for (const [suffix, how] of Object.entries(entry.parts || {})) {
+      const blueprint = attach(row, entry.name + ' ' + suffix, how)
+      if (!suffix.endsWith(' Blueprint')) continue
+      // WFCD can list the crafted part before it has a blueprint drop table.
+      const part = items.get(blueprint.name.slice(0, -10))
+      if (part?.parent !== row.name || part.drops.length) continue
+      part.how = 'Craft this part in the Foundry. ' + how
+      part.source = row.source
+      if (!part.parts.includes(blueprint.name)) part.parts.push(blueprint.name)
+      row.parts = row.parts.filter((name) => name !== part.name)
+    }
   }
   const roots = new Set(featured.map((x) => x.name))
   for (const { item } of drops) {

@@ -36,6 +36,24 @@ test('Quest sources survive gaps without replacing published metadata', () => {
   assert.match(items.get('Brysko Systems Blueprint').how, /Manifold/)
   assert.equal(items.get('Brysko Blueprint').drops.length, 0)
 })
+test('Crafted frame parts point to their blueprints without doubling the recipe', () => {
+  const part = {
+    name: 'Brysko Chassis',
+    parent: 'Brysko',
+    parts: [],
+    drops: [],
+  }
+  const frame = { name: 'Brysko', parts: [part.name] }
+  const items = new Map([[frame.name, frame], [part.name, part]])
+  extend(items, [], tau)
+  extend(items, [], tau)
+  assert.equal(frame.parts.length, 4)
+  assert.ok(frame.parts.includes('Brysko Chassis Blueprint'))
+  assert.ok(!frame.parts.includes(part.name))
+  assert.deepEqual(part.parts, ['Brysko Chassis Blueprint'])
+  assert.match(items.get(part.name).how, /Elder Rustgarden/)
+  assert.equal(items.get(part.name).source, tau[0].url)
+})
 test('Official acquisition headings can supply a new item before the catalog does', () => {
   const rows = discoveries(
     '<b>How to Acquire Spring &amp; Fall</b> Acquire Spring &amp; Fall from the quest. ',
