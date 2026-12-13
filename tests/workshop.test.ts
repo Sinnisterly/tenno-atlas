@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   capacity,
+  compute,
   basePolarity,
   newPlan,
   validPlan,
@@ -93,4 +94,41 @@ test('Match a post to the PC timeline without guessing between same-day hotfixes
   assert.equal(patchLabel(atDate('2026-12-10', dates)), 'PC 45.0.x')
   assert.equal(atDate('2026-12-11', dates), '45.0.2')
   assert.equal(patchLabel(atDate('', dates)), 'Patch unknown')
+})
+
+test('Adrenaline Boost changes both stats at every rank and stacks with Flow', () => {
+  const ash = { category: 'Warframes', name: 'Ash', stats: { Energy: 100, Health: 455 } }
+  const plan = newPlan('Ash')
+  const book = new Map<string, any>()
+  const add = (name, lines) => {
+    book.set(name, { ...mod, name, compat: 'WARFRAME', ranks: lines })
+    Object.assign(plan.slots[book.size - 1], { name, rank: 0 })
+  }
+  add('Adrenaline Boost', [1, 2, 3, 4].map(n => ['+' + 12.5 * n + '% Energy', '-' + 5 * n + '% Health']))
+  for (let rank = 0; rank < 4; rank++) {
+    plan.slots[0].rank = rank
+    const { stats, skipped } = compute(ash, plan, book)
+    assert.equal(stats.Energy, 100 + (rank + 1) * 12.5)
+    assert.equal(stats.Health, 455 * (1 - (rank + 1) * .05))
+    assert.deepEqual(skipped, [])
+  }
+  add('Flow', [['+100% Energy Max']])
+  add('Follow Through', [['+10 Energy']])
+  add('Adaptation', [['When Damaged:', '+10% Armor']])
+  const result = compute(ash, plan, book)
+  assert.equal(result.stats.Energy, 260)
+  assert.deepEqual(result.skipped, ['Adaptation · When Damaged: +10% Armor'])
+})
+
+test('Weapon bonuses use the selected attack and reload speed', () => {
+  const rifle = { name: 'Braton', category: 'Primary', type: 'Rifle',
+    stats: { Damage: 24, Reload: 2, Magazine: 45 } }
+  const plan = newPlan('Braton')
+  plan.slots[0].name = 'Sample'
+  const book = new Map([['Sample', { ...mod, compat: 'Rifle',
+    ranks: [['+50% Reload Speed', '+30% Magazine Capacity', '+50% Slash', '+50% Heat']] }]])
+  const { stats } = compute(rifle, plan, book, { damage: { slash: 8, impact: 16 } })
+  assert.equal(stats['Hit damage'], 40)
+  assert.equal(stats.Magazine, 59)
+  assert.equal(stats['Reload (s)'], 2 / 1.5)
 })

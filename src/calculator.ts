@@ -136,17 +136,26 @@ export function capacity(m, s: Slot) {
   } else if (!s.match) return cost
   return cost < 0 ? cost * 2 : Math.ceil(cost / 2)
 }
+const modifiers = [
+  'Aim Glide/Wall Latch Duration', 'Gravity while Aim Gliding', 'Status Duration on Self',
+  'Toxin Resistance', 'Radiation Resistance', 'Heat Resistance', 'Cold Resistance',
+  'Electricity Resistance', 'Physical Damage Resistance', 'Ability Strength for your 4th Ability',
+  'Mobility', 'Shield Recharge', 'Shield Recharge Delay', 'Casting Speed',
+  'Parkour Velocity', 'Slide', 'Friction', 'Tau Resistance', 'Status Duration',
+  'Weapon Recoil', 'Accuracy', 'Projectile Speed', 'Ammo Maximum', 'Zoom',
+  'Heavy Attack Efficiency', 'Heavy Attack Wind Up Speed', 'Finisher Damage',
+  'Blast Range', 'Chance to Resist Knockdown', 'Faster Knockdown Recovery',
+]
+const elements = ['Heat', 'Cold', 'Toxin', 'Electricity', 'Radiation', 'Corrosive', 'Magnetic']
+const physical = ['Impact', 'Puncture', 'Slash']
 const bonuses = [
+  ...modifiers, ...physical, ...elements, 'Magazine Capacity', 'Reload Speed',
   'Damage',
   'Melee Damage',
   'Critical Chance',
   'Critical Damage',
   'Status Chance',
   'Status Damage',
-  'Heat',
-  'Cold',
-  'Toxin',
-  'Electricity',
   'Multishot',
   'Fire Rate',
   'Attack Speed',
@@ -190,6 +199,7 @@ export function compute(
     family.add(key)
     left -= capacity(m, s)
     if (m.set) sets.set(m.set, (sets.get(m.set) || 0) + 1)
+    const pending = []
     let conditional = false
     for (const line of m.ranks[s.rank]) {
       const stack = line.match(
@@ -205,12 +215,25 @@ export function compute(
           continue
         }
       }
+      const radar = line.match(/^([+-][\d.]+)m (Enemy Radar|Loot Radar)$/)
+      if (radar && !conditional && i < 9) {
+        sums.set(radar[2], (sums.get(radar[2]) || 0) + Number(radar[1]))
+        continue
+      }
+      const flat = line.match(/^(?:Warframe receives )?([+-][\d.]+) (Health|Energy|Shield Capacity|Armor|Health Regen\/s|Energy Regen\/s|Punch Through)$/)
+      if (flat && !conditional && i < 9) {
+        const key = 'flat ' + (flat[2] === 'Energy' ? 'Energy Max' : flat[2])
+        sums.set(key, (sums.get(key) || 0) + Number(flat[1]))
+        continue
+      }
       const match = line.match(
         /^([+-][\d.]+)% (.+?)( \(x2 for (?:Bows|Heavy Attacks)\))?$/,
       )
+      if (match?.[2] === 'Energy') match[2] = 'Energy Max'
+      if (match?.[2] === 'to Parkour Velocity') match[2] = 'Parkour Velocity'
       if (!match || conditional || !bonuses.includes(match[2]) || i >= 9) {
         if (/:/.test(line)) conditional = true
-        skipped.push(s.name + ' · ' + line)
+        pending.push(line)
         continue
       }
       const k = match[2]
@@ -221,6 +244,7 @@ export function compute(
             (match[3]?.includes('Bows') && x.type === 'Bow' ? 2 : 1),
       )
     }
+    if (pending.length) skipped.push(s.name + ' · ' + pending.join(' '))
   })
   const pct = (k) => sums.get(k) || 0
   const mult = (k) => Math.max(0, 1 + pct(k) / 100)
@@ -230,6 +254,8 @@ export function compute(
       stats.Sprint = x.stats.Sprint * mult('Sprint Speed')
     for (const k of ['Strength', 'Duration', 'Efficiency', 'Range'])
       stats[k + ' %'] = Math.max(0, 100 + pct('Ability ' + k))
+    if (pct('Ability Strength for your 4th Ability'))
+      stats['4th ability strength %'] = stats['Strength %'] + pct('Ability Strength for your 4th Ability')
     stats['Cost per 100 energy'] = Math.max(25, 200 - stats['Efficiency %'])
     for (const [name, k] of Object.entries({
       Health: 'Health',
@@ -237,20 +263,18 @@ export function compute(
       Armor: 'Armor',
       Shields: 'Shield Capacity',
     }))
-      if (x.stats?.[name] != null) stats[name] = x.stats[name] * mult(k)
+      if (x.stats?.[name] != null) stats[name] = Math.max(0, x.stats[name] * mult(k) + pct('flat ' + k))
   } else if (x.stats?.Damage) {
     const base =
       Object.values<number>(attack?.damage || {}).reduce((a, v) => a + v, 0) ||
       x.stats.Damage
+    const damage = attack?.damage || x.damage
+    const physicalBonus = physical.reduce(
+      (sum, type) => sum + (damage?.[type.toLowerCase()] || 0) * pct(type) / 100, 0,
+    )
     const hit =
-      base *
-      (1 + (pct('Damage') + pct('Melee Damage')) / 100) *
-      (1 +
-        ['Heat', 'Cold', 'Toxin', 'Electricity'].reduce(
-          (sum, k) => sum + pct(k),
-          0,
-        ) /
-          100)
+      (base + physicalBonus + base * elements.reduce((sum, k) => sum + pct(k), 0) / 100) *
+      (1 + (pct('Damage') + pct('Melee Damage')) / 100)
     const chance =
       (attack?.crit ?? parseFloat(x.stats['Crit chance'])) *
       mult('Critical Chance')
@@ -269,11 +293,21 @@ export function compute(
       Multishot: projectiles,
       'Avg. attack': hit * (1 + (chance / 100) * (crit - 1)) * projectiles,
     })
+    if (x.stats.Magazine > 0)
+      stats.Magazine = Math.max(1, Math.round(x.stats.Magazine * mult('Magazine Capacity')))
+    if (x.stats.Reload > 0 && mult('Reload Speed') > 0)
+      stats['Reload (s)'] = x.stats.Reload / mult('Reload Speed')
     const speed = attack?.speed || x.stats['Fire rate']
     if (speed)
       stats['Attacks per sec'] =
         speed * mult(x.category === 'Melee' ? 'Attack Speed' : 'Fire Rate')
   }
+  for (const key of ['Enemy Radar', 'Loot Radar'])
+    if (pct(key)) stats[key + ' (m)'] = pct(key)
+  for (const key of modifiers)
+    if (!key.includes('4th Ability') && pct(key)) stats[key + ' %'] = pct(key)
+  for (const key of ['Health Regen/s', 'Energy Regen/s', 'Punch Through'])
+    if (pct('flat ' + key)) stats[key + ' bonus'] = pct('flat ' + key)
   if (left < 0)
     notes.push(
       'Over capacity by ' + -left + '. Lower a rank or match a polarity.',

@@ -11,6 +11,7 @@ import './mod-card.css'
 import './hints.css'
 import './atlas.css'
 import './arsenal.css'
+import './motion.css'
 import { installHints } from './hints'
 import { modCard, inspectMod, bindPreview } from './mod-card'
 import { fieldGuides } from './field-guides'
@@ -102,7 +103,7 @@ function whatsNew() {
       .filter((x) => x.release === latest.release)
       .map(
         (x) =>
-          '<a href="' +
+          '<a data-gear="' + e(x.name) + '" href="' +
           link('items', x.name) +
           '">' +
           thumb(x.name) +
@@ -189,6 +190,18 @@ let index = [],
   query = '',
   version = 0
 let params = new URLSearchParams()
+const help = {
+  home: 'Search by item, mod or relic name. Select a world timer to see its cycle.',
+  items: 'Select a component to find its blueprint, drop chances and mission rotations. Mods have a rank slider.',
+  builds: 'Filter guides by patch and Forma. A star saves a favorite in this browser. Estimated patches use the original post date.',
+  relic: 'Search by era and code, such as Axi A1. Switch refinement levels to compare reward chances.',
+  rotations: 'Check mission restrictions before choosing your loadout. Times marked ≈ are estimates. Scroll down for trader stock.',
+  wiki: 'Search for a specific item or filter the guides by topic. A mod’s stacking notes explain which damage bonuses add or multiply.',
+  market: 'Search by item or set. A WFInfo average is a price estimate. Open the market listing to see current offers.',
+  profile: 'Enter a PC account ID or choose your game log. The log stays on your device. Only the ID is needed for a lookup.',
+  updates: 'Open a summary to read the full PC patch notes. Check the version when comparing older builds.',
+  discord: 'The website works without Discord. The setup guide covers bot registration, server alerts and self-hosting.',
+}
 const pages = {
   home: 'Overview',
   items: 'Items',
@@ -341,7 +354,7 @@ async function world() {
             fass: 'flame',
             vome: 'moon',
           }[c?.state] || 'wind'
-        return `<a href="#rotations?cycle=${key}" class="cycle c${i}" style="background-image:linear-gradient(0deg,#080b10f5,transparent 100%),url('./${image}')"><h3>${label}</h3><div><span>${icon(symbol)}${e(cap(c?.state))}</span>${c?.expiry ? '<strong>' + (c.estimated ? '≈ ' : '') + timer(c.expiry) + '</strong>' : ''}</div></a>`
+        return `<a href="#rotations?cycle=${key}" class="cycle c${i}" data-tip="${e(label)}" data-description="${c?.expiry ? e((c.estimated ? 'Estimated change at ' : 'Changes at ') + new Date(c.expiry).toLocaleString() + ' local time.') : 'No end time reported.'}" style="background-image:linear-gradient(0deg,#080b10f5,transparent 100%),url('./${image}')"><h3>${label}</h3><div><span>${icon(symbol)}${e(cap(c?.state))}</span>${c?.expiry ? '<strong>' + (c.estimated ? '≈ ' : '') + timer(c.expiry) + '</strong>' : ''}</div></a>`
       })
       .join('')
     const expanded = [...host.querySelectorAll('details[open]')].map(
@@ -427,7 +440,7 @@ function itemLinks(rows) {
       .map(([name, type]) =>
         modIndex.has(name)
           ? `<a class="mod-entry" href="${link('items', name)}">${modCard(modIndex.get(name), thumb(name))}<small>${e(type === 'Mods' ? modIndex.get(name).compat || type : type)}</small></a>`
-          : `<a class="row entry" href="${link(images.has(name) && / (Intact|Exceptional|Flawless|Radiant)$/.test(name) ? 'relic' : 'items', name)}">${thumb(name)}<b>${e(name)}</b><span>${e(type)} ${icon('chevron-right')}</span></a>`,
+          : `<a class="row entry" data-gear="${e(name)}" href="${link(images.has(name) && / (Intact|Exceptional|Flawless|Radiant)$/.test(name) ? 'relic' : 'items', name)}">${thumb(name)}<b>${e(name)}</b><span>${e(type)} ${icon('chevron-right')}</span></a>`,
       )
       .join('') +
     '</div>'
@@ -552,7 +565,7 @@ async function items(onRecord) {
   return `<div class="panel detail">${mod ? inspectMod(record, thumb) : image ? '<img src="' + art(image) + '" alt="">' : icon('layers')}<div><small>${category}${ducats ? ' · ' + ducats + ' Ducats' : ''}</small><h2>${e(name)}</h2><p>${e(info || '')}</p><div class="facts">${e(facts.join(' · '))}</div>${mod ? overview(record) : ''}<div class="actions"><a href="${wiki(subject)}">Wiki ↗</a>${parent ? '<a href="' + link('items', parent) + '">' + e(parent) + '</a>' : ''}${builds ? '<a href="' + e(builds) + '">Builds</a>' : ''}${['Warframes', 'Primary', 'Secondary', 'Melee'].includes(category) ? '<a href="' + link('creator', name) + '">Create build</a>' : ''}<a hidden data-trade="${e(market)}" href="${link('market', market)}">Market</a></div></div></div>
  ${mod ? '' : overview(record)}${purchase}${official(record)}<div id="guide" data-title="${e(subject)}"></div>
  ${parts.length ? section('layers', 'Components') + itemLinks(parts.map((n, i) => [n, record.sources?.[i] || 'Details'])) : ''}
- ${rewards.length ? section('layers', 'Relic rewards') + '<div class="actions levels">' + refinements.map((r) => '<a ' + (name.endsWith(' ' + r) ? 'aria-current="page" ' : '') + 'href="' + link('relic', root + ' ' + r) + '">' + r + '</a>').join('') + '</div>' + itemLinks(rewards.map(([n, ch]) => [n, ch + '%'])) : ''}
+ ${rewards.length ? section('layers', 'Relic rewards') + '<div class="actions levels">' + refinements.map((r, i) => '<a data-tip="' + r + '" data-description="' + (i ? [0,25,50,100][i] + ' Void Traces to refine an Intact relic. Compare the reward chances below.' : 'Base reward chances. No Void Traces required.') + '" ' + (name.endsWith(' ' + r) ? 'aria-current="page" ' : '') + 'href="' + link('relic', root + ' ' + r) + '">' + r + '</a>').join('') + '</div>' + itemLinks(rewards.map(([n, ch]) => [n, ch + '%'])) : ''}
  ${drops.length ? section('orbit', 'Drop locations') : ''}${
    drops.length
      ? '<div class="panel">' +
@@ -615,7 +628,8 @@ async function market() {
     rows
       .map(
         ([name, , , price]) =>
-          '<a class="row entry" href="' +
+          '<a class="row entry" data-tip="' + e(name) + '" data-description="' +
+          (guideOnly ? 'The average is based on WFInfo trade data. Open this result for trade volume and a link to current listings.' : 'Open this result to compare buy and sell orders by platform.') + '" href="' +
           link('market', name) +
           '">' +
           thumb(name) +
@@ -871,7 +885,8 @@ async function profiles() {
         .map((c) => {
           const target = new URLSearchParams({ q: query, view: c.mode })
           return (
-            '<a class="profile-tab" href="#profile?' +
+            '<a class="profile-tab" data-tip="' + e(c.mode) + '" data-description="' +
+            e(({ Career: 'Career stats and playtime.', 'Current loadout': 'Gear from the most recent profile snapshot.', 'Most used': 'Equipment ranked by usage.', Fashion: 'Appearance details and an optional local screenshot.' })[c.mode] || 'Preview this card before downloading.') + '" href="#profile?' +
             e(target.toString()) +
             '"' +
             (selected === c ? ' aria-current="page"' : '') +
@@ -1065,7 +1080,7 @@ async function route() {
         (key === 'builds' && ['creator', 'community'].includes(page))
           ? 'active'
           : '') +
-        '" href="#' +
+        '" data-tip="' + label + '" data-description="' + e(help[key]) + '" href="#' +
         key +
         '">' +
         label +
@@ -1088,6 +1103,12 @@ async function route() {
     page === 'home'
       ? home()
       : `<div class="wrap inner ${Object.hasOwn(pages, page) || ['creator', 'community'].includes(page) ? page : 'other'} ${!query && !params.has('card') ? 'landing' : ''}"><h1>${title}</h1>${page === 'profile' && !query && !params.has('card') ? "<p class='intro'>Look up a PC account to see career stats, gear, and appearance. Use your account ID if your name isn’t found.</p>" : ''}${search ? searchBox({ profile: 'Player name or PC account ID', market: 'Find an item or set', wiki: 'Search the Warframe Wiki', relic: 'Find a relic' }[page]) : ''}<div id="results">${empty('Loading...')}</div></div>`
+  if (help[page]) {
+    const heading = main.querySelector('h1')
+    heading?.insertAdjacentHTML('beforeend',
+      '<button class="page-help" aria-label="Help for ' + e(title) +
+      '" data-tip="' + e(title) + '" data-description="' + e(help[page]) + '">?</button>')
+  }
   document.title = title + ' | Tenno Atlas'
   if (page === 'profile' && params.has('card')) $('#search').remove()
   if (page === 'profile' && /^[a-f0-9]{24}$/i.test(query))

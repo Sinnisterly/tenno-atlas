@@ -134,7 +134,7 @@ export function directory(
         .map((g) => {
           const active = saved.has(g.url)
           return `<article class="build-card">
- <a class="guide-link" href="${e(g.url)}" target="_blank" rel="noopener noreferrer">
+ <a class="guide-link" data-gear="${e(g.item)}" href="${e(g.url)}" target="_blank" rel="noopener noreferrer">
  <div class="build-art">${thumb(g.item)}<small>${g.forma === null ? (g.source === 'YouTube' ? 'Video' : 'Loadout') : g.forma + ' Forma'}</small></div>
  <div class="build-caption"><h2>${e(g.item)}</h2><div>${e(g.title || g.style)}</div><small>${e(g.creator)}${g.title !== g.style ? ' · ' + e(g.style) : ''}</small></div>
  <div class="patch-stamp">${g.patch ? 'PC ' + e(g.patch) + ' · estimated' : 'Patch unknown'}${g.posted ? '<small>Posted ' + g.posted + (g.updated && g.updated !== g.posted ? '<br>Updated ' + g.updated + ' · PC ' + atDate(g.updated) : '') + '</small>' : ''}</div>

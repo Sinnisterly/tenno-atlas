@@ -423,13 +423,21 @@ export async function editor(
       }
       stacks.hidden = !r.stackable
       stacks.querySelector('input').checked = !!plan.stacked
+      if ('4th ability strength %' in r.stats || '4th ability strength %' in against.stats)
+        for (const build of [r, against])
+          build.stats['4th ability strength %'] ??= build.stats['Strength %']
       el('#numbers').innerHTML =
-        Object.entries(r.stats)
-          .map(
-            ([k, v]) =>
-              `<div class="metric ${v > against.stats[k] ? 'higher' : v < against.stats[k] ? 'lower' : ''}"><span>${e(k)}</span><small>${fmt(against.stats[k])}</small><b>${fmt(v)}</b></div>`,
-          )
+        Object.keys({ ...r.stats, ...against.stats })
+          .map((k) => {
+            const v = r.stats[k] ?? 0
+            const base = against.stats[k] ?? 0
+            const delta = (v - base) * (['Reload (s)', 'Shield Recharge Delay %', 'Weapon Recoil %', 'Cost per 100 energy'].includes(k) ? -1 : 1)
+            return `<div class="metric ${delta > 0 ? 'higher' : delta < 0 ? 'lower' : ''}"><span>${e(k)}</span><small>${fmt(base)}</small><b>${fmt(v)}</b></div>`
+          })
           .join('') || '<p>Base stats are unavailable for this item.</p>'
+      el('.math-notes summary').textContent = r.skipped.length
+        ? 'Calculation notes · ' + r.skipped.length + ' excluded'
+        : 'Calculation notes'
       el('#warnings').innerHTML =
         '<p>' +
         (item.category === 'Warframes'
@@ -439,11 +447,8 @@ export async function editor(
         [...r.sets]
           .map(([set, n]) => '<p>' + e(set) + ' · ' + n + ' equipped here</p>')
           .join('') +
-        '<details><summary>Excluded effects (' +
-        r.skipped.length +
-        ')</summary>Set bonuses and the effects listed below are excluded.' +
-        r.skipped.map((t) => '<p>' + e(t) + '</p>').join('') +
-        '</details>'
+        '<p>Set bonuses are excluded. Conditional or unsupported effects outside the totals appear below.</p>' +
+        r.skipped.map((t) => '<p>' + e(t) + '</p>').join('')
       const selected = plan.slots[active]
       const m = mods.get(selected.name)
       el('#detail').innerHTML = m
@@ -495,10 +500,16 @@ export async function editor(
     }
     const tone = el('#equip-tone')
     tone.hidden = !window.AudioContext
-    tone.onclick = () => {
-      const enabled = tone.getAttribute('aria-pressed') !== 'true'
+    function setSound(enabled: boolean) {
       tone.setAttribute('aria-pressed', String(enabled))
       tone.title = enabled ? 'Mute equip sound' : 'Turn on equip sound'
+      tone.setAttribute('aria-label', 'Equip sound')
+    }
+    setSound(soundEnabled)
+    tone.onclick = () => {
+      soundEnabled = !soundEnabled
+      setSound(soundEnabled)
+      if (soundEnabled) playEquipTone()
     }
     function equip(name, i, keyboard = false) {
       const m = mods.get(name)
@@ -514,11 +525,8 @@ export async function editor(
       const slot = el('[data-slot="' + i + '"]')
       if (keyboard) slot.focus()
       if (matchMedia('(prefers-reduced-motion: no-preference)').matches)
-        slot.animate(
-          [{ filter: 'brightness(1.35)' }, { filter: 'brightness(1)' }],
-          { duration: 180, easing: 'ease-out' },
-        )
-      if (tone.getAttribute('aria-pressed') === 'true') playEquipTone()
+        slot.classList.add('equipping')
+      if (soundEnabled) playEquipTone()
     }
     function showNotes(reading) {
       el('#read').setAttribute('aria-pressed', String(reading))
@@ -751,23 +759,32 @@ export async function editor(
   }
 }
 
+let soundEnabled = false
 let audio: AudioContext | undefined
 
-function playEquipTone() {
+async function playEquipTone() {
   try {
     audio ??= new AudioContext()
-    if (audio.state === 'suspended') void audio.resume().catch(() => {})
+    if (audio.state !== 'running') await audio.resume()
+    if (!soundEnabled) return
     const now = audio.currentTime
-    const note = audio.createOscillator()
-    const gain = audio.createGain()
-    note.frequency.setValueAtTime(660, now)
-    note.frequency.exponentialRampToValueAtTime(880, now + 0.035)
-    gain.gain.setValueAtTime(0, now)
-    gain.gain.linearRampToValueAtTime(0.035, now + 0.005)
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11)
-    note.connect(gain).connect(audio.destination)
-    note.start(now)
-    note.stop(now + 0.12)
+    // A short low strike followed by a higher resonant note.
+    for (const [pitch, delay, level, length] of [
+      [392, 0, 0.12, 0.17],
+      [784, 0.034, 0.085, 0.25],
+      [1176, 0.038, 0.032, 0.19],
+    ]) {
+      const start = now + delay
+      const note = audio.createOscillator()
+      const gain = audio.createGain()
+      note.frequency.value = pitch
+      gain.gain.setValueAtTime(0, start)
+      gain.gain.linearRampToValueAtTime(level, start + 0.007)
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + length)
+      note.connect(gain).connect(audio.destination)
+      note.start(start)
+      note.stop(start + length)
+    }
   } catch {
     // Audio can be unavailable even when the browser exposes AudioContext.
   }

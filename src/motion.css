@@ -1,0 +1,61 @@
+.page-help {
+  vertical-align: middle;
+  margin-left: 10px;
+  padding: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: var(--gold);
+  font: 600 18px var(--display);
+  background: #121920c9;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes atlas-arrive {
+    from { opacity: .35; translate: 0 9px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+  @keyframes atlas-track {
+    from { scale: .1 1; opacity: .4; }
+    to { scale: 1 1; opacity: 1; }
+  }
+  @keyframes atlas-seat {
+    0% { transform: translateY(13px) scale(.89); filter: brightness(.85); }
+    38% { transform: translateY(-2px) scale(1.035); filter: brightness(1.38) drop-shadow(0 0 10px #ffda87); }
+    65% { transform: none; filter: brightness(1.12) drop-shadow(0 0 6px #ffda87); }
+    100% { transform: none; filter: none; }
+  }
+  @keyframes atlas-confirm {
+    35% { scale: 1.24; filter: drop-shadow(0 0 5px #edbd70); }
+  }
+  header nav .active::after, .inner > h1::before {
+    animation: atlas-track .32s ease-out;
+  }
+  .inner > h1::before { transform-origin: left; }
+  main > .hero > .wrap, main > .inner > h1, #results > .detail,
+  #results > .guide-price, .card:not([hidden]), .profile-import, .notes, .levels, .lesson, .choose-start,
+  .cycles, .fresh-list, .paths, #results > .mod-preview {
+    animation: atlas-arrive .26s ease-out;
+  }
+  #suggest:not(:empty), #atlas-hint:not([hidden]), details[open] > :not(summary) {
+    animation: atlas-arrive .15s ease-out;
+  }
+  .save[aria-pressed=true] svg { animation: atlas-confirm .32s ease-out; }
+  .workshop [data-slot].equipping > :is(.mod-card, .arcane-art) { animation: atlas-seat .46s ease-out; }
+  :is(a.entry,a.note,.fresh-list a,.cycle,.guide-tile,.profile-tab,.actions a,.build-card,header a,button:not([data-slot])) {
+    transition: border-color .17s, color .17s, background-color .17s, box-shadow .17s, translate .17s;
+  }
+  :is(.actions a,button:enabled):active { translate: 0 2px; }
+}
+@media (hover:hover) and (prefers-reduced-motion: no-preference) {
+  :is(a.entry,a.note,.fresh-list a,.cycle,.guide-tile,.build-card):is(:hover,:focus-visible,:focus-within) {
+    translate: 0 -3px;
+    box-shadow: inset 0 -2px #eac58b, 0 5px 12px #0004;
+  }
+}
+
+.metric span { min-width: 0; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: no-preference) {
+  .levels [aria-current], .profile-tab[aria-current] {
+    animation: atlas-arrive .2s ease-out;
+  }
+}

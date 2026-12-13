@@ -60,7 +60,10 @@ function gearHint(m, thumb) {
     .join(' · ')
   return (
     header(m, thumb, meta) +
-    `<p>${e(m.passive || m.info)}</p>` +
+    (m.how || m.passive || m.info ? '<p>' + e(m.how || m.passive || m.info) + '</p>' : '') +
+    (m.rewards?.length
+      ? '<p>' + m.rewards.map(([name, chance]) => e(name) + ' · ' + e(chance) + '%').join('<br>') + '</p>'
+      : m.drops?.length ? '<p>' + e(m.drops[0][0]) + ' · ' + e(m.drops[0][1]) + '%</p>' : '') +
     (stats.length
       ? `<dl>${stats.map(([k, v]) => `<div><dt>${e(k)}</dt><dd>${e(v)}</dd></div>`).join('')}</dl>`
       : '')
@@ -91,7 +94,7 @@ export function installHints(index, recordFor, thumb, modIndex) {
     if (!(node instanceof Element)) return
     const target = node.closest('button,a')
     if (
-      target?.matches('[data-gear],[data-upgrade],.peek,[data-power]') ||
+      target?.matches('[data-gear],[data-upgrade],.peek,[data-power],[data-tip]') ||
       target?.querySelector('[data-upgrade]')
     )
       return target as HTMLElement
@@ -137,11 +140,11 @@ export function installHints(index, recordFor, thumb, modIndex) {
             ? target
             : target.querySelector<HTMLElement>('[data-upgrade]')
         const name =
-          target.dataset.gear || target.dataset.power || face?.dataset.upgrade
+          target.dataset.gear || target.dataset.power || target.dataset.tip || face?.dataset.upgrade
         if (!name) return
         try {
           const gear = target.dataset.gear
-          const m = target.dataset.power
+          const m = target.dataset.power || target.dataset.tip
             ? { name, info: target.dataset.description }
             : gear
               ? await recordFor(index.find((x) => x[0] === name))
@@ -156,7 +159,7 @@ export function installHints(index, recordFor, thumb, modIndex) {
             innerWidth > 840 &&
             innerHeight > 650
           tip.classList.toggle('full-hint', !!expanded)
-          tip.innerHTML = target.dataset.power
+          tip.innerHTML = target.dataset.power || target.dataset.tip
             ? `<strong>${e(name)}</strong><p>${e(m.info)}</p>`
             : gear
               ? gearHint(m, thumb)
@@ -192,7 +195,7 @@ export function installHints(index, recordFor, thumb, modIndex) {
           if (active === target) hide()
         }
       },
-      instant ? 0 : 210,
+      instant ? 0 : target.dataset.tip ? 380 : 210,
     )
   }
   document.addEventListener('pointerover', (ev) => {
@@ -219,11 +222,11 @@ export function installHints(index, recordFor, thumb, modIndex) {
   })
   document.addEventListener('pointerdown', (ev) => {
     const node = ev.target as Element
-    if (!tip.contains(node) && !node.closest('.peek,[data-power]')) hide()
+    if (!tip.contains(node) && !node.closest('.peek,[data-power],.page-help')) hide()
   })
   document.addEventListener('click', (ev) => {
     const peek = (ev.target as Element).closest<HTMLElement>(
-      '.peek,[data-power]',
+      '.peek,[data-power],.page-help',
     )
     if (!peek) return
     if (active === peek && locked) return hide()
