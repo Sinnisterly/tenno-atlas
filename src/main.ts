@@ -332,14 +332,16 @@ function remaining(date) {
   if (!s) return 'Refreshing'
   const h = Math.floor(s / 3600)
   return (
-    (h ? h + 'h ' : '') +
+    (h >= 24 ? Math.floor(h / 24) + 'd ' : '') +
+    (h ? (h % 24) + 'h ' : '') +
     String(Math.floor(s / 60) % 60).padStart(2, '0') +
-    'm ' +
-    String(s % 60).padStart(2, '0') +
-    's'
+    (h >= 24 ? 'm' : 'm ' + String(s % 60).padStart(2, '0') + 's')
   )
 }
-const timer = (d) => '<time datetime="' + e(d) + '">' + remaining(d) + '</time>'
+function timer(d, hint = true) {
+  const title = hint ? ' title="' + e(new Date(d).toLocaleString()) + ' local time"' : ''
+  return '<time datetime="' + e(d) + '"' + title + '>' + remaining(d) + '</time>'
+}
 setInterval(
   () =>
     document
@@ -353,6 +355,7 @@ function home() {
   return `<div class="hero"><div class="wrap"><h1>Search the Origin System</h1>${searchBox()}<div class="popular">Popular ${['Wisp Prime', 'Galvanized Chamber', 'Axi A1'].map((x) => `<a href="${link('items', x)}">${x}</a>`).join('')}</div></div></div><div class="wrap">${whatsNew()}</div><div class="wrap" id="world">${empty('Loading world cycles...')}</div>`
 }
 let tier = 'All tiers'
+let missionType = 'All missions'
 async function world() {
   const host = $('#world')
   if (!host) return
@@ -367,6 +370,13 @@ async function world() {
       .filter((x) => Date.parse(x.expiry) > Date.now())
       .sort((a, b) => a.tierNum - b.tierNum || a.expiry.localeCompare(b.expiry))
     const more = page === 'rotations'
+    const tiers = ['All tiers', ...new Set<string>(fissures.map((x) => x.tier))]
+    const types = ['All missions', ...Array.from(new Set<string>(fissures.map((x) => x.missionType).filter(Boolean))).sort()]
+    if (!tiers.includes(tier)) tier = tiers[0]
+    if (more && !types.includes(missionType)) missionType = types[0]
+    const options = (values: string[], selected: string) =>
+      values.map((x) => '<option' + (x === selected ? ' selected' : '') + '>' + e(x) + '</option>').join('')
+    const tierFilter = '<select aria-label="Filter fissure tier" id="tier">' + options(tiers, tier) + '</select>'
     const sections = cycles
       .map(([key, label, image], i) => {
         const c = data[key]
@@ -379,7 +389,7 @@ async function world() {
             fass: 'flame',
             vome: 'moon',
           }[c?.state] || 'wind'
-        return `<a href="#rotations?cycle=${key}" class="cycle c${i}" data-tip="${e(label)}" data-description="${c?.expiry ? e((c.estimated ? 'Estimated change at ' : 'Changes at ') + new Date(c.expiry).toLocaleString() + ' local time.') : 'No end time reported.'}" style="background-image:linear-gradient(0deg,#080b10f5,transparent 100%),url('./${image}')"><h3>${label}</h3><div><span>${icon(symbol)}${e(cap(c?.state))}</span>${c?.expiry ? '<strong>' + (c.estimated ? '≈ ' : '') + timer(c.expiry) + '</strong>' : ''}</div></a>`
+        return `<a href="#rotations?cycle=${key}" class="cycle c${i}" data-tip="${e(label)}" data-description="${c?.expiry ? e((c.estimated ? 'Estimated change at ' : 'Changes at ') + new Date(c.expiry).toLocaleString() + ' local time.') : 'No end time reported.'}" style="background-image:linear-gradient(0deg,#080b10f5,transparent 100%),url('./${image}')"><h3>${label}</h3><div><span>${icon(symbol)}${e(cap(c?.state))}</span>${c?.expiry ? '<strong>' + (c.estimated ? '≈ ' : '') + timer(c.expiry, false) + '</strong>' : ''}</div></a>`
       })
       .join('')
     const expanded = [...host.querySelectorAll('details[open]')].map(
@@ -394,7 +404,11 @@ async function world() {
         x.choices.join(', '),
       ]),
     ]
+    const focused = host.contains(document.activeElement) ? document.activeElement.id : ''
     host.innerHTML =
+      (more ? '<div class="rotation-jumps" role="group" aria-label="Jump to activity">' +
+        [['trader', 'Traders', 'clock-3'], ['circuit', 'Circuit', 'layers'], ['fissures', 'Fissures', 'orbit'], ['nightwave', 'Nightwave', 'moon']]
+          .map(([id, title, symbol]) => '<button type="button" data-jump="' + id + '">' + icon(symbol) + title + '</button>').join('') + '</div>' : '') +
       section(
         'globe-2',
         'World cycles',
@@ -410,7 +424,8 @@ async function world() {
       `<div class="cycles">${sections}</div>
  ${params.get('cycle') ? '<p><a class="gold" href="' + wiki(cycles.find((c) => c[0] === params.get('cycle'))?.[1] || 'Open World') + '">Open region guide ↗</a></p>' : ''}
  ${more ? activities(data, thumb, timer, live) : '<a href="#rotations" class="more">Sortie missions, restrictions and trader stock ' + icon('arrow-right') + '</a>'}
- <div class="columns"><div>${section('orbit', 'Void fissures', '<select aria-label="Filter fissure tier" id="tier">' + ['All tiers', ...new Set(fissures.map((x) => x.tier))].map((x) => '<option ' + (x === tier ? 'selected' : '') + '>' + e(x) + '</option>').join('') + '</select>')}
+ <div class="columns"><div id="fissures" tabindex="-1">${section('orbit', 'Void fissures', more ? '<small id="fissure-count" role="status"></small>' : tierFilter)}
+ ${more ? '<div class="fissure-filters">' + tierFilter + '<select aria-label="Filter mission type" id="mission-type">' + options(types, missionType) + '</select></div>' : ''}
  <div class="panel" id="missions"></div>${more ? '' : '<a class="more" href="#rotations">All rotations ' + icon('arrow-right') + '</a>'}</div>
  <div>${section('clock-3', 'Void Trader')}<a href="${wiki("Baro Ki'Teer")}" class="baro panel"><h3>Baro Ki'Teer</h3><p>${e(baro.location)}</p><small>${live ? 'Departs' : 'Arrives'} in</small>${timer(live ? baro.expiry : baro.activation)}</a>
  ${section('layers', 'Current rotations')}<div class="panel">${weekly
@@ -424,15 +439,17 @@ async function world() {
        '</b></div>',
    )
    .join('')}</div></div></div>
- ${more ? section('moon', 'Nightwave') + '<div class="panel">' + (data.nightwave?.activeChallenges || []).map((x) => '<div class="row">' + e(x.desc) + '<b>' + e(x.reputation) + ' standing</b></div>').join('') + '</div>' : ''}`
+ ${more ? '<div id="nightwave" tabindex="-1">' + section('moon', 'Nightwave') + '<div class="panel">' + (data.nightwave?.activeChallenges || []).map((x) => '<div class="row">' + e(x.desc) + '<b>' + e(x.reputation) + ' standing</b></div>').join('') + '</div></div>' : ''}`
     expanded.forEach((key) => {
       const el = document.getElementById(key) as HTMLDetailsElement
       if (el) el.open = true
     })
     function show() {
       const rows = fissures.filter(
-        (x) => tier === 'All tiers' || x.tier === tier,
+        (x) => (tier === 'All tiers' || x.tier === tier) &&
+          (!more || missionType === 'All missions' || x.missionType === missionType),
       )
+      if (more) $('#fissure-count').textContent = rows.length + ' of ' + fissures.length + ' active'
       $('#missions').innerHTML =
         rows
           .slice(0, more ? rows.length : 6)
@@ -440,15 +457,29 @@ async function world() {
             (x) =>
               `<div class="mission"><span class="tier t${x.tierNum}"><i></i>${e(x.tier)}</span><span>${e(x.node)}<small>${x.isHard ? 'Steel Path' : x.isStorm ? 'Void Storm' : e(x.enemy)}</small></span><span>${e(x.missionType)}</span>${timer(x.expiry)}</div>`,
           )
-          .join('') || empty('No active fissures for this tier.')
+          .join('') || empty(more ? 'No matching fissures. Try another tier or mission type.' : 'No active fissures for this tier.')
     }
     $('#tier').onchange = (ev) => {
       tier = ev.target.value
       show()
     }
+    if (more) {
+      $('#mission-type').onchange = (ev) => {
+        missionType = ev.target.value
+        show()
+      }
+      host.querySelectorAll('[data-jump]').forEach((button) => {
+        button.onclick = () => {
+          const target = document.getElementById(button.dataset.jump)
+          target.focus({ preventScroll: true })
+          target.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+        }
+      })
+    }
     $('#refresh').onclick = world
     show()
     icons()
+    if (focused) document.getElementById(focused)?.focus({ preventScroll: true })
   } catch (err) {
     if (!host.isConnected) return
     host.innerHTML = empty(err.message) + '<button id="retry">Retry</button>'

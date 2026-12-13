@@ -330,3 +330,62 @@ button.rankline[aria-pressed="true"] b { color: var(--gold); }
 
 
 .odds img[src$="/blueprint.png"] { filter: brightness(2.5); }
+
+.rotation-jumps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.rotation-jumps button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  background: #121b24cc;
+  min-height: 44px;
+}
+.rotation-jumps svg {
+  width: 18px;
+  height: 18px;
+  color: var(--gold);
+}
+.rotation-jumps button:hover {
+  background: #26303a;
+  border-color: var(--gold);
+}
+.rotation-jumps + .heading { margin-top: 16px; }
+.operation {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px;
+  color: var(--gold);
+  font-size: 16px;
+}
+.operation span:last-child {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.operation time { color: var(--paper); }
+.rotations [tabindex="-1"] { scroll-margin-top: 16px; }
+.fissure-filters {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.fissure-filters select {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  font-size: 16px;
+}
+@media (max-width: 600px) {
+  .rotation-jumps { gap: 4px; }
+  .rotation-jumps button {
+    flex-direction: column;
+    gap: 4px;
+    font-size: 14px;
+    padding: 7px 2px;
+  }
+}

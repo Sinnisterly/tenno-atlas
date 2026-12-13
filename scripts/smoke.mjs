@@ -183,6 +183,16 @@ try {
   await check('Rotations', () => visit('#rotations', '#world .cycle'))
   await check('Mission details and vendor panels', async () => {
     await page.waitForSelector('#trader')
+    await page.locator('[data-jump="fissures"]').press('Enter')
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'fissures')
+    const types = page.locator('#mission-type')
+    if (await types.locator('option').count() > 1) {
+      await types.selectOption({ index: 1 })
+      const type = await types.inputValue()
+      const rows = await page.locator('.mission span:nth-child(3)').allTextContents()
+      assert.ok(rows.length && rows.every((name) => name === type))
+      await types.selectOption({ index: 0 })
+    }
     assert.match(
       await page.locator('.activity-grid').innerText(),
       /Steel Path Honors/,
