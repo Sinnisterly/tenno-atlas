@@ -1301,3 +1301,9 @@ header nav {
     overflow-wrap: anywhere;
   }
 }
+
+#suggest a:focus-visible {
+  background: #eac58b18;
+  outline-offset: -2px;
+  border-radius: 6px;
+}

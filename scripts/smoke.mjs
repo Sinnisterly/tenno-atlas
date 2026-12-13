@@ -109,6 +109,20 @@ try {
       ['Uriel'],
     )
   })
+  await check('Keyboard search keeps the query and restores focus', async () => {
+    await visit('#items', '#search input')
+    const field = page.locator('#search input')
+    await field.fill('Ash')
+    await field.press('ArrowDown')
+    assert.equal(await page.locator('#suggest a:focus b').innerText(), 'Ash')
+    await page.keyboard.press('Escape')
+    assert.equal(await page.locator('#search input:focus').count(), 1)
+    assert.equal(await field.inputValue(), 'Ash')
+    assert.equal(await page.locator('#suggest a').count(), 0)
+    await field.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await page.getByRole('heading', { name: 'Ash', exact: true }).first().waitFor()
+  })
   await check('World cycles', () => visit('', '.cycle'))
   await check('Latest equipment', async () => {
     await page.locator('.fresh-list a').first().waitFor()

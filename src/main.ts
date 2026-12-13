@@ -227,8 +227,27 @@ function wireSearch() {
     pending?.abort()
   }
   input.addEventListener('blur', cancel)
-  input.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape') cancel()
+  const box = form.querySelector('#suggest')
+  form.addEventListener('keydown', (ev) => {
+    if (ev.isComposing || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return
+    const field = ev.target === input
+    if (!field && !box.contains(ev.target)) return
+    if (ev.key === 'Escape') {
+      if (!field) input.focus()
+      cancel()
+      box.replaceChildren()
+      return
+    }
+    if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return
+    if (field && !box.childElementCount && input.value.trim()) input.oninput()
+    if (!box.childElementCount) return
+    ev.preventDefault()
+    const down = ev.key === 'ArrowDown'
+    const next = down
+      ? field ? box.firstElementChild : ev.target.nextElementSibling
+      : field ? box.lastElementChild : ev.target.previousElementSibling
+    if (next) next.focus()
+    else input.focus()
   })
   const target = ['profile', 'market', 'wiki', 'relic'].includes(page)
     ? page
@@ -237,7 +256,6 @@ function wireSearch() {
     cancel()
     const q = input.value.trim()
     const list = target === 'market' ? trades : index
-    const box = $('#suggest')
     if (!q || target === 'profile') {
       box.innerHTML = ''
       return
@@ -285,7 +303,9 @@ function wireSearch() {
         }
       }, 300)
   }
-  input.onfocus = input.oninput
+  input.onfocus = (ev) => {
+    if (!(ev.relatedTarget instanceof Node && box.contains(ev.relatedTarget))) input.oninput()
+  }
   form.onsubmit = (event) => {
     cancel()
     event.preventDefault()
