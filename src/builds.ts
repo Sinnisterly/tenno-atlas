@@ -29,7 +29,7 @@ export function directory(
       '<select name="' +
       name +
       '" aria-label="' +
-      title +
+      (name === 'sort' ? 'Sort guides by' : title) +
       '">' +
       [['', title], ...options]
         .map(
@@ -52,7 +52,8 @@ export function directory(
   host.innerHTML = `<form id="build-controls">
  <div class="build-tools"><input type="search" name="q" aria-label="Search guides" placeholder="Search gear, creators, or playstyles" value="${e(params.get('q'))}" maxlength="100">
  <button type="button" id="favorites">${star} Favorites <span></span></button></div>
- <div class="build-filters">
+ <button type="button" id="filter-toggle" aria-expanded="false" aria-controls="guide-filters">Filters</button>
+ <div class="build-filters" id="guide-filters">
  ${select('type', 'All gear', values(guides.map((g) => types.get(g.item) || 'Other')))}
  ${select('style', 'All playstyles', values(guides.map((g) => g.style)))}
  ${select('max', 'Any Forma', [
@@ -71,7 +72,8 @@ export function directory(
  ])}
  </div>
  ${gear.length ? '<div class="gear-scope">Gear · ' + gear.map(e).join(' · ') + '</div>' : ''}
- <div class="build-range"><span aria-live="polite" id="count"></span><button type="button" id="clear">Reset</button><label>Sort by ${select(
+ <div id="filter-summary"></div>
+ <div class="build-range"><div class="guide-count"><span aria-live="polite" id="count"></span><button type="button" id="clear">Reset</button></div><label>Sort by ${select(
    'sort',
    'Featured',
    [
@@ -88,6 +90,10 @@ export function directory(
   const form = host.querySelector('form')
   const favorites = host.querySelector<HTMLButtonElement>('#favorites')
   const results = host.querySelector<HTMLElement>('#guide-list')
+  const toggle = form.querySelector<HTMLButtonElement>('#filter-toggle')
+  toggle.onclick = () => {
+    toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'))
+  }
   let limit = 24
   const more = document.createElement('button')
   more.className = 'more-guides'
@@ -95,8 +101,12 @@ export function directory(
   external.className = 'actions'
   results.after(more, external)
   more.onclick = () => {
+    const firstNew = limit
     limit += 24
     refresh()
+    const link = results.children[firstNew].querySelector<HTMLElement>('.guide-link')
+    link.focus({ preventScroll: true })
+    link.scrollIntoView({ block: 'nearest' })
   }
   function refresh() {
     favorites.setAttribute('aria-pressed', String(params.has('saved')))
@@ -106,6 +116,10 @@ export function directory(
       params.get('sort') !== 'votes'
     host.querySelector<HTMLElement>('#snapshot-date').hidden =
       params.get('sort') === 'votes'
+    const filters = Array.from(form.querySelectorAll<HTMLSelectElement>('.build-filters select'))
+      .filter((el) => el.value)
+      .map((el) => el.selectedOptions[0].text)
+    form.querySelector('#filter-summary').textContent = filters.join(' · ')
     const list = selectGuides(params, types, saved)
     more.hidden = list.length <= limit
     more.textContent = 'Show ' + Math.min(24, list.length - limit) + ' more'
@@ -127,7 +141,7 @@ export function directory(
           ' builds ↗</a>'
         : ''
     host.querySelector('#count').textContent =
-      list.length + (list.length === 1 ? ' guide' : ' guides')
+      (list.length > limit ? limit + ' of ' : '') + list.length + (list.length === 1 ? ' guide' : ' guides')
     results.innerHTML =
       list
         .slice(0, limit)
@@ -165,6 +179,14 @@ export function directory(
             host.querySelector('#save-status').textContent =
               'Browser storage is unavailable. Favorites will reset when you leave this page.'
           }
+          if (!params.has('saved')) {
+            const active = saved.has(id)
+            button.setAttribute('aria-pressed', String(active))
+            button.title = active ? 'Remove from favorites' : 'Save to favorites'
+            button.classList.toggle('just-saved', active)
+            favorites.querySelector('span').textContent = String(saved.size)
+            return
+          }
           const keyboard = button.matches(':focus-visible')
           refresh()
           if (keyboard)
@@ -172,7 +194,7 @@ export function directory(
               results.querySelectorAll<HTMLButtonElement>('.save')[
                 Math.min(i, results.children.length - 1)
               ] || favorites
-            ).focus({ preventScroll: true })
+            ).focus()
         }
       })
   }
@@ -200,6 +222,7 @@ export function directory(
       .forEach((el: HTMLInputElement) => (el.value = ''))
     params = new URLSearchParams()
     host.querySelector('.gear-scope')?.remove()
+    form.querySelector('input').focus()
     update()
   }
   refresh()

@@ -39,7 +39,7 @@
   #suggest:not(:empty), #atlas-hint:not([hidden]), details[open] > :not(summary) {
     animation: atlas-arrive .15s ease-out;
   }
-  .save[aria-pressed=true] svg { animation: atlas-confirm .32s ease-out; }
+  .save.just-saved svg { animation: atlas-confirm .32s ease-out; }
   .workshop [data-slot].equipping > :is(.mod-card, .arcane-art) { animation: atlas-seat .46s ease-out; }
   :is(a.entry,a.note,.fresh-list a,.cycle,.guide-tile,.profile-tab,.actions a,.build-card,header a,button:not([data-slot])) {
     transition: border-color .17s, color .17s, background-color .17s, box-shadow .17s, translate .17s;

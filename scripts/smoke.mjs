@@ -78,7 +78,9 @@ try {
     assert.ok(icon.ok() && icon.headers()['content-type'].includes('image/svg'))
     await page.click('.more-guides')
     assert.equal(await page.locator('.build-card').count(), 48)
+    assert.ok(await page.locator('.guide-link').nth(24).evaluate(el => el === document.activeElement))
     await page.fill('#build-controls [name=q]', 'Uriel ninjase')
+    if (await page.isVisible('#filter-toggle')) await page.click('#filter-toggle')
     await page.selectOption('#build-controls [name=style]', 'Hybrid')
     assert.equal(await page.locator('.build-card').count(), 1)
     assert.match(
