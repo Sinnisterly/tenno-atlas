@@ -233,7 +233,12 @@ export async function editor(
     <span id="forma"></span>${button('auto', 'Auto-polarize')}${button('strip', 'Remove all')}${button('undo', 'Undo')}</div>
     <div id="issues" role="status"></div><div id="slots"></div>
     </div>
-    <section id="picker" class="bin"><div class="mod-search"><div class="bin-title"><h3></h3><small id="found"></small></div>
+    <section id="picker" class="bin"><div class="mod-search"><div class="bin-title"><h3></h3><small id="found"></small>
+    <button type="button" id="equip-tone" aria-pressed="false" aria-label="Equip sound" title="Turn on equip sound">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 9h4l5-4v14l-5-4H3z"/><path class="muted" d="m16 10 5 5m0-5-5 5"/><path class="waves" d="M16 9q3 3 0 6m3-9q6 6 0 12"/>
+      </svg>
+    </button></div>
     <small id="pick-hint"></small>
     <input id="find-mod" type="search" aria-label="Filter compatible upgrades" placeholder="Find a mod or effect">
     <div class="marks" role="group" aria-label="Polarity">${polarities.map((p) => `<button data-mark="${p}" title="${p ? short(p) : 'Any polarity'}" aria-label="${p ? short(p) : 'Any polarity'}" aria-pressed="${!p}">${glyph(p) || 'All'}</button>`).join('')}</div>
@@ -488,7 +493,14 @@ export async function editor(
         el('#find-mod').scrollIntoView({ block: 'nearest' })
       }
     }
-    function equip(name, i) {
+    const tone = el('#equip-tone')
+    tone.hidden = !window.AudioContext
+    tone.onclick = () => {
+      const enabled = tone.getAttribute('aria-pressed') !== 'true'
+      tone.setAttribute('aria-pressed', String(enabled))
+      tone.title = enabled ? 'Mute equip sound' : 'Turn on equip sound'
+    }
+    function equip(name, i, keyboard = false) {
       const m = mods.get(name)
       if (!m || !fits(item, m, i) || plan.slots.some((s) => s.name === name)) {
         el('#issues').textContent =
@@ -499,6 +511,14 @@ export async function editor(
         plan.slots[i] = { ...plan.slots[i], name, rank: m.ranks.length - 1 }
         active = i
       })
+      const slot = el('[data-slot="' + i + '"]')
+      if (keyboard) slot.focus()
+      if (matchMedia('(prefers-reduced-motion: no-preference)').matches)
+        slot.animate(
+          [{ filter: 'brightness(1.35)' }, { filter: 'brightness(1)' }],
+          { duration: 180, easing: 'ease-out' },
+        )
+      if (tone.getAttribute('aria-pressed') === 'true') playEquipTone()
     }
     function showNotes(reading) {
       el('#read').setAttribute('aria-pressed', String(reading))
@@ -673,7 +693,7 @@ export async function editor(
           Object.assign(plan.slots[active], { name: '', rank: 0 })
         })
       else if (add) {
-        equip(add, active)
+        equip(add, active, ev.detail === 0)
         if (matchMedia('(max-width: 920px)').matches)
           el('[data-cell="' + active + '"]').scrollIntoView({ block: 'center' })
       }
@@ -728,5 +748,27 @@ export async function editor(
       'beforeend',
       '<p role="status">' + e(err.message) + '</p>',
     )
+  }
+}
+
+let audio: AudioContext | undefined
+
+function playEquipTone() {
+  try {
+    audio ??= new AudioContext()
+    if (audio.state === 'suspended') void audio.resume().catch(() => {})
+    const now = audio.currentTime
+    const note = audio.createOscillator()
+    const gain = audio.createGain()
+    note.frequency.setValueAtTime(660, now)
+    note.frequency.exponentialRampToValueAtTime(880, now + 0.035)
+    gain.gain.setValueAtTime(0, now)
+    gain.gain.linearRampToValueAtTime(0.035, now + 0.005)
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11)
+    note.connect(gain).connect(audio.destination)
+    note.start(now)
+    note.stop(now + 0.12)
+  } catch {
+    // Audio can be unavailable even when the browser exposes AudioContext.
   }
 }

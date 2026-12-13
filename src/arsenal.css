@@ -666,3 +666,25 @@
     font-size: 13px;
   }
 }
+
+#equip-tone {
+  padding: 0;
+  width: 40px;
+  height: 40px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+#equip-tone svg {
+  display: block;
+  margin: auto;
+}
+#equip-tone:hover,
+#equip-tone[aria-pressed='true'] {
+  color: var(--gold);
+  background: #f3d89317;
+}
+#equip-tone[aria-pressed='true'] .muted,
+#equip-tone[aria-pressed='false'] .waves {
+  display: none;
+}
