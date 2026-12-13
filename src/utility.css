@@ -242,3 +242,91 @@ button.rankline[aria-pressed="true"] {
   box-shadow: inset 3px 0 var(--gold);
 }
 button.rankline[aria-pressed="true"] b { color: var(--gold); }
+
+.odds {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  background: #141a20;
+}
+.odds caption {
+  text-align: left;
+  padding: 12px 16px;
+  font-size: 15px;
+  color: #c7ced8;
+}
+.odds .row, .odds thead tr {
+  display: table-row;
+  border-top: 1px solid var(--line);
+}
+.odds th, .odds td { padding: 0; font-weight: 400; }
+.odds thead { background: #0e141a; color: var(--muted); }
+.odds thead th { height: 44px; font-weight: 600; }
+.odds th:first-child { width: 36%; text-align: left; }
+.odds thead th:first-child { padding-left: 16px; }
+.odds tbody th { color: #f1f4fa; font-weight: 600; }
+.odds tbody th :is(span,a) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+}
+.odds tbody th span { padding: 0 14px; }
+.odds .thumb { width: 42px; height: 42px; object-fit: contain; }
+.odds :is(td,thead) a {
+  display: grid;
+  align-content: center;
+  min-height: 48px;
+  padding: 6px 0;
+}
+.odds a { outline-offset: -3px; }
+.odds a:hover, .odds a:focus-visible { background: #f4d89912; color: var(--gold); }
+.odds .best {
+  color: var(--gold);
+  font-weight: 700;
+  background-image: linear-gradient(var(--gold), var(--gold));
+  background-size: 16px 2px;
+  background-position: center calc(100% - 6px);
+  background-repeat: no-repeat;
+}
+.odds [aria-current] {
+  box-shadow: inset 0 -2px var(--gold);
+  color: var(--gold);
+}
+.odds .chosen, .odds [aria-current] { background-color: #f4d8990b; }
+.odds td, .odds th { overflow-wrap: anywhere; }
+.odds tbody tr:hover { background: #ffffff05; }
+@media (max-width: 760px) {
+  .odds, .odds thead, .odds tbody, .odds caption { display: block; }
+  .odds .row, .odds thead tr {
+    display: grid;
+    grid-template-columns: 21fr 30fr 25fr 24fr;
+    padding: 0;
+    gap: 0;
+    align-items: stretch;
+  }
+  .odds thead th:first-child { position: absolute; clip-path: inset(50%); width: 1px; }
+  .odds thead th {
+    font-size: clamp(13px, 3.7vw, 16px);
+    display: grid;
+    align-content: center;
+    height: auto;
+    min-height: 40px;
+  }
+  .odds thead small { font-size: 13px; }
+  .odds tbody th:first-child { grid-column: 1 / -1; width: auto; }
+  .odds tbody th :is(span,a) { min-height: 43px; gap: 8px; }
+  .odds .thumb { width: 34px; height: 34px; }
+  .odds td { display: grid; align-items: center; min-height: 44px; }
+  .odds td a { min-height: 44px; }
+  .odds caption { padding: 10px 12px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .odds [aria-current] { animation: atlas-arrive .22s ease-out; }
+  .odds a, .odds tbody tr { transition: background-color .15s, color .15s; }
+}
+
+
+.odds img[src$="/blueprint.png"] { filter: brightness(2.5); }

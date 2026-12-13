@@ -140,13 +140,18 @@ async function recordFor(row) {
     (x) => x.name === row[0],
   )
 }
+function itemArt(name: string, file: string) {
+  return file === 'blueprint.png'
+    ? images.get(name.replace(/ Blueprint$/, '')) || file
+    : file
+}
 function thumb(name, location = false) {
   const place = name.split('/')[0].split(',')[0]
   const item =
     images.get(name) ||
     images.get(name.replace(/ Relic.*$/, ' Intact')) ||
     images.get(name.replace(/ Set$/, ''))
-  const url = (location && places.get(place)) || (item && art(item))
+  const url = (location && places.get(place)) || (item && art(itemArt(name, item)))
   const rarity = !location && modIndex.get(name)?.rarity
   return url
     ? '<img class="thumb' +
@@ -466,6 +471,74 @@ function itemLinks(rows) {
     '</div>'
   )
 }
+const refinements = ['Intact', 'Exceptional', 'Flawless', 'Radiant']
+type Odds = Map<string, Map<string, number>>
+
+function oddsTable(rows: Odds, relic = '', selected = '') {
+  if (!rows.size) return ''
+  const headings = refinements.map((level, i) => {
+    if (!relic) return '<th scope="col">' + level + '</th>'
+    if (![...rows.values()].some(row => row.has(level)))
+      return '<th scope="col">' + level + '<small>No data</small></th>'
+    const traces = [0, 25, 50, 100][i]
+    const label = traces ? traces + ' Void Traces from Intact.' : 'No Void Traces required.'
+    return `<th scope="col"><a href="${link('relic', relic + ' ' + level)}" data-tip="${level}" data-description="${label}" ${level === selected ? 'aria-current="page"' : ''}>${level}<small>${traces} traces</small></a></th>`
+  })
+  const body = [...rows].map(([name, chances]) => {
+    const max = Math.max(...chances.values())
+    const differs = max > Math.min(...chances.values())
+    const title = relic
+      ? `<a href="${link('items', name)}" data-gear="${e(name)}">${thumb(name)}${e(name)}</a>`
+      : thumb(name + ' Relic') + e(name)
+    const cells = refinements.map((level) => {
+      const chance = chances.get(level)
+      if (chance == null) return '<td aria-label="No data">-</td>'
+      const best = differs && chance === max
+      const label = e(name) + ' ' + level + ', ' + chance + '%'
+      const available = images.has(name + ' ' + level)
+      const value = relic || !available ? chance + '%' :
+        `<a href="${link('relic', name + ' ' + level)}" aria-label="${label}">${chance}%</a>`
+      return `<td class="${best ? 'best' : ''} ${level === selected ? 'chosen' : ''}">${value}</td>`
+    })
+    return `<tr class="row"><th scope="row"><span>${title}</span></th>${cells.join('')}</tr>`
+  })
+  return `<table class="odds"><caption>${relic ? 'Select a refinement' : 'Select a chance to open that relic'}. Gold marks the highest listed chance per row.</caption><thead><tr><th scope="col">${relic ? 'Reward' : 'Relic'}</th>${headings.join('')}</tr></thead><tbody>${body.join('')}</tbody></table>`
+}
+
+function splitDrops(drops) {
+  const odds: Odds = new Map()
+  const rest = [...drops].sort((a, b) => b[1] - a[1]).filter(([location, chance, amount]) => {
+    const match = location.match(/^((?:Axi|Lith|Meso|Neo|Requiem) \w+) Relic(?: \((Intact|Exceptional|Flawless|Radiant)\))?$/)
+    if (!match || amount || !Number.isFinite(chance)) return true
+    const [, root, level = 'Intact'] = match
+    if (!odds.has(root)) odds.set(root, new Map())
+    const row = odds.get(root)
+    if (row.has(level)) return row.get(level) !== chance
+    row.set(level, chance)
+    return false
+  })
+  return { odds, rest }
+}
+
+async function rewardOdds(root, current) {
+  const odds: Odds = new Map()
+  const variants = await Promise.all(refinements.map(async level => {
+    const name = root + ' ' + level
+    if (current.name === name) return current
+    const row = index.find(x => x[0] === name && x[1] === 'Relics')
+    return row ? recordFor(row).catch(() => null) : null
+  }))
+  variants.forEach((variant, i) => {
+    for (const [name, chance] of variant?.rewards || []) {
+      if (!Number.isFinite(chance)) continue
+      if (!odds.has(name)) odds.set(name, new Map())
+      odds.get(name).set(refinements[i], chance)
+    }
+  })
+  return oddsTable(odds, root, current.name.slice(root.length + 1))
+}
+
+
 async function items(onRecord) {
   const matches = findItems(index, query, page === 'relic' ? 'Relics' : '')
   if (
@@ -547,8 +620,9 @@ async function items(onRecord) {
   onRecord(record)
   const { name, info, parts, parent, image, ducats, drops, rewards, category } =
     record
-  const refinements = ['Intact', 'Exceptional', 'Flawless', 'Radiant']
+  const { odds, rest } = splitDrops(drops)
   const root = name.replace(/ (Intact|Exceptional|Flawless|Radiant)$/, '')
+  const comparison = rewards.length && root !== name ? await rewardOdds(root, record) : ''
   const market = rewards.length
     ? root + ' Relic'
     : name.endsWith(' Prime')
@@ -582,15 +656,15 @@ async function items(onRecord) {
     : ''
   const mod =
     category === 'Mods' && (record.ranks?.length || record.maxRank != null)
-  return `<div class="panel detail">${mod ? inspectMod(record, thumb) : image ? '<img src="' + art(image) + '" alt="">' : icon('layers')}<div><small>${category}${ducats ? ' · ' + ducats + ' Ducats' : ''}</small><h2>${e(name)}</h2><p>${e(info || '')}</p><div class="facts">${e(facts.join(' · '))}</div>${mod ? overview(record) : ''}<div class="actions"><a href="${wiki(subject)}">Wiki ↗</a>${parent ? '<a href="' + link('items', parent) + '">' + e(parent) + '</a>' : ''}${builds ? '<a href="' + e(builds) + '">Builds</a>' : ''}${['Warframes', 'Primary', 'Secondary', 'Melee'].includes(category) ? '<a href="' + link('creator', name) + '">Create build</a>' : ''}<a hidden data-trade="${e(market)}" href="${link('market', market)}">Market</a></div></div></div>
+  return `<div class="panel detail">${mod ? inspectMod(record, thumb) : image ? '<img src="' + art(itemArt(name, image)) + '" alt="">' : icon('layers')}<div><small>${category}${ducats ? ' · ' + ducats + ' Ducats' : ''}</small><h2>${e(name)}</h2><p>${e(info || '')}</p><div class="facts">${e(facts.join(' · '))}</div>${mod ? overview(record) : ''}<div class="actions"><a href="${wiki(subject)}">Wiki ↗</a>${parent ? '<a href="' + link('items', parent) + '">' + e(parent) + '</a>' : ''}${builds ? '<a href="' + e(builds) + '">Builds</a>' : ''}${['Warframes', 'Primary', 'Secondary', 'Melee'].includes(category) ? '<a href="' + link('creator', name) + '">Create build</a>' : ''}<a hidden data-trade="${e(market)}" href="${link('market', market)}">Market</a></div></div></div>
  ${mod ? '' : overview(record)}${purchase}${official(record)}<div id="guide" data-title="${e(subject)}"></div>
  ${parts.length ? section('layers', 'Components') + itemLinks(parts.map((n, i) => [n, record.sources?.[i] || 'Details'])) : ''}
- ${rewards.length ? section('layers', 'Relic rewards') + '<div class="actions levels">' + refinements.map((r, i) => '<a data-tip="' + r + '" data-description="' + (i ? [0,25,50,100][i] + ' Void Traces to refine an Intact relic. Compare the reward chances below.' : 'Base reward chances. No Void Traces required.') + '" ' + (name.endsWith(' ' + r) ? 'aria-current="page" ' : '') + 'href="' + link('relic', root + ' ' + r) + '">' + r + '</a>').join('') + '</div>' + itemLinks(rewards.map(([n, ch]) => [n, ch + '%'])) : ''}
+ ${rewards.length ? section('layers', 'Relic rewards') + (comparison ? '<div class="panel">' + comparison + '</div>' : itemLinks(rewards.map(([n, ch]) => [n, ch + '%']))) : ''}
  ${drops.length ? section('orbit', 'Drop locations') : ''}${
    drops.length
      ? '<div class="panel">' +
-       drops
-         .sort((a, b) => b[1] - a[1])
+       oddsTable(odds) +
+       rest
          .map(([location, ch, amount]) => {
            const m = location.match(/^(.+) Relic(?: \((.+)\))?$/)
            return (
@@ -1042,8 +1116,8 @@ async function wikiDrops(record) {
   const groups = [record, ...parts]
     .filter((x) => x?.drops?.length)
     .map((x) => {
-      const sorted = [...x.drops].sort((a, b) => b[1] - a[1])
-      const list = sorted.map(
+      const { odds, rest } = splitDrops(x.drops)
+      const list = rest.map(
         ([location, chance, amount]) =>
           '<div class="row entry">' +
           thumb(location, true) +
@@ -1060,6 +1134,7 @@ async function wikiDrops(record) {
         '">' +
         e(x.name) +
         '</a>' +
+        oddsTable(odds) +
         list.slice(0, 4).join('') +
         (list.length > 4
           ? '<details><summary>Show ' +
@@ -1082,6 +1157,10 @@ async function wikiDrops(record) {
 async function route() {
   if (cardUrl) URL.revokeObjectURL(cardUrl)
   cardUrl = ''
+  const focusedLevel = document.activeElement?.closest('.odds thead a')
+  const levelTop = focusedLevel?.getAttribute('href') === location.hash
+    ? focusedLevel.getBoundingClientRect().top
+    : null
   const id = ++version
   const [path, qs] = location.hash.slice(1).split('?')
   page = path || 'home'
@@ -1135,7 +1214,7 @@ async function route() {
     $('#search input').value = ''
   wireSearch()
   icons()
-  window.scrollTo(0, 0)
+  if (levelTop == null) window.scrollTo(0, 0)
   if (page === 'home') return world()
   const host = $('#results')
   try {
@@ -1255,6 +1334,11 @@ async function route() {
     else content = await items((record) => (previewRecord = record))
     if (id !== version) return
     host.innerHTML = content
+    if (levelTop != null) {
+      const level = host.querySelector('.odds [aria-current]')
+      level?.focus({ preventScroll: true })
+      if (level) window.scrollBy(0, level.getBoundingClientRect().top - levelTop)
+    }
     if (host.querySelector('.mod-preview input')) {
       bindPreview(host, previewRecord)
     }

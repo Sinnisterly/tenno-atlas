@@ -363,9 +363,18 @@ try {
     await page.locator('.detail a[href^="#builds"]').click()
     await page.waitForSelector('a[href*="youtube.com/results"]')
   })
-  await check('Drops', () =>
-    visit('#items?q=Wisp%20Prime%20Blueprint', '#results .row'),
-  )
+  await check('Compare relic drops and open the selected refinement', async () => {
+    await visit('#items?q=Wisp%20Prime%20Blueprint', '.odds .row')
+    const radiant = page.locator('.odds a[href*="Axi%20W3%20Radiant"]').first()
+    assert.equal(await radiant.innerText(), '10%')
+    await radiant.click()
+    await page.locator('.odds [aria-current]').waitFor()
+    const reward = page.locator('.odds .row').filter({ hasText: 'Wisp Prime Blueprint' })
+    assert.deepEqual(await reward.locator('td').allTextContents(), ['2%', '4%', '6%', '10%'])
+    await page.locator('.odds thead a').first().press('Enter')
+    await page.locator('.odds thead a[aria-current][href*="Intact"]').waitFor()
+    assert.equal(await reward.locator('.chosen').innerText(), '2%')
+  })
   await check('Relics', () =>
     visit('#relic?q=Axi%20A1%20Intact', '#results .row'),
   )
