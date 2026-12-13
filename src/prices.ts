@@ -30,13 +30,29 @@ export function quotes(rows: any[], side: string, rank: string | null) {
         (!rank || r.rank === Number(rank)),
     )
     .sort((a, b) => (side === 'buy' ? -1 : 1) * (a.platinum - b.platinum))
-  const groups = new Set(
-    ordered.map((o) => [o.rank ?? '', o.perTrade || 1].join(':')),
+  const key = (o) => [o.rank ?? '', o.subtype ?? '', o.perTrade || 1].join(':')
+  const groups = new Map<string, number[]>()
+  for (const o of ordered) {
+    const id = key(o)
+    if (!groups.has(id)) groups.set(id, [])
+    groups.get(id).push(o.platinum)
+  }
+  const bands = new Map(
+    [...groups].map(([id, values]) => [id, priceBand(values)]),
   )
-  const band =
-    groups.size === 1 ? priceBand(ordered.map((o) => o.platinum)) : null
+  const band = groups.size === 1 ? bands.values().next().value : null
   const orders = ordered
-    .filter((o) => !band || (o.platinum >= band.low && o.platinum <= band.high))
-    .slice(0, 3)
-  return { orders, band }
+    .filter((o) => {
+      const range = bands.get(key(o))
+      return !range || (o.platinum >= range.low && o.platinum <= range.high)
+    })
+    .map(({ platinum, perTrade, rank, subtype, quantity, user }) => ({
+      platinum,
+      perTrade,
+      rank,
+      subtype,
+      quantity,
+      user: user && { ingameName: user.ingameName, status: user.status },
+    }))
+  return { orders, band, excluded: ordered.length - orders.length }
 }

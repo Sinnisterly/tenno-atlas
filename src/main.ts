@@ -4,6 +4,8 @@ import '@fontsource/source-sans-3/latin-400.css'
 import '@fontsource/source-sans-3/latin-600.css'
 import './style.css'
 import './directory.css'
+import { marketMatches, mergeTrades, type Quote } from './market'
+import { browse, quotePanel, priceLabel } from './market-view'
 import { priceBand } from './prices'
 import './utility.css'
 import './workshop.css'
@@ -202,7 +204,7 @@ const help = {
   relic: 'Search by era and code, such as Axi A1. Switch refinement levels to compare reward chances.',
   rotations: 'Check mission restrictions before choosing your loadout. Times marked ≈ are estimates. Scroll down for trader stock.',
   wiki: 'Search for a specific item or filter the guides by topic. A mod’s stacking notes explain which damage bonuses add or multiply.',
-  market: 'Search by item or set. A WFInfo average is a price estimate. Open the market listing to see current offers.',
+  market: 'Search all standard listings. WFInfo averages and sampled orders are estimates. Check current listings before trading.',
   profile: 'Enter a PC account ID or choose your game log. The log stays on your device. Only the ID is needed for a lookup.',
   updates: 'Open a summary to read the full PC patch notes. Check the version when comparing older builds.',
   discord: 'The website works without Discord. The setup guide covers bot registration, server alerts and self-hosting.',
@@ -265,7 +267,7 @@ function wireSearch() {
       box.innerHTML = ''
       return
     }
-    const local = findItems(
+    const local = target === 'market' ? marketMatches(trades,q).slice(0,6) : findItems(
       list,
       target === 'wiki' ? normalize(q) : q,
       target === 'relic' ? 'Relics' : '',
@@ -730,10 +732,32 @@ async function items(onRecord) {
          )
  }`
 }
+const recent = new Map<string, Quote[]>()
 let priceList: Promise<any[]> | undefined
 async function priceCatalog() {
   if (trades.length) return trades
-  priceList ??= api('trades')
+  priceList ??= Promise.all([
+    api('trades').catch(() => []),
+    fetch('./data/market.json').then(r => r.json()).catch(() => ({})),
+  ]).then(async ([worker, snapshot]) => {
+    const rows = mergeTrades(worker, snapshot.items || [])
+    if (!rows.length) throw Error('Market data is unavailable. Try again shortly.')
+    for (const [name,file] of Object.entries<string>(snapshot.art || {}))
+      if (!images.has(name)) images.set(name, file)
+    if (!worker.length || (guideOnly && !worker.some(row => row[3]))) {
+      const history = await fetch('./data/prices.json').then(r => r.json()).catch(() => ({}))
+      const last = Math.max(...Object.keys(history).map(Number))
+      if (last >= Math.floor(Date.now()/21600000)-1)
+        for (const row of rows) row[3] = history[last][row[0].toLowerCase()] || null
+    }
+    const cutoff = Date.now() - 7 * 86400000
+    for (const order of snapshot.orders || []) {
+      if (order[2] <= cutoff) continue
+      if (!recent.has(order[1])) recent.set(order[1], [])
+      recent.get(order[1]).push(order)
+    }
+    return rows
+  })
   try {
     trades = await priceList
     return trades
@@ -741,51 +765,46 @@ async function priceCatalog() {
     priceList = undefined
   }
 }
-async function market() {
+async function market(host: HTMLElement) {
   if (!marketEnabled) return empty('Market is disabled on this host.')
   if (!trades.length) {
     await priceCatalog()
+    if (!host.isConnected) return ''
     if (page === 'market' && document.activeElement === $('#search input'))
       $('#search input').oninput()
   }
-  const choices = (rows) =>
+  const choices = (rows, quotesOnly = false) =>
     '<div class="gear-grid">' +
     rows
       .map(
-        ([name, , , price]) =>
+        ([name, , , price, , id]) =>
           '<a class="row entry" data-tip="' + e(name) + '" data-description="' +
-          (guideOnly ? 'The average is based on WFInfo trade data. Open this result for trade volume and a link to current listings.' : 'Open this result to compare buy and sell orders by platform.') + '" href="' +
+          (!quotesOnly && price ? 'WFInfo average in platinum. Open for trade volume and recent prices.' :
+            recent.has(id) ? 'Compare sampled bids and asks by rank and bundle size.' : 'View item details and check current orders on Warframe.Market.') + '" href="' +
           link('market', name) +
           '">' +
           thumb(name) +
           '<b>' +
           e(name) +
           '</b><span>' +
-          (price ? e(price) + ' pt ' : '') +
-          icon('chevron-right') +
+          priceLabel(quotesOnly ? null : price, recent.get(id)) +
           '</span>' +
           '</a>',
       )
       .join('') +
     '</div>'
-  if (!query)
-    return (
-      (guideOnly
-        ? '<p>WFInfo averages in platinum. Open an item to check current orders on Warframe.market.</p>'
-        : '') +
-      section('layers', 'Prime sets') +
-      choices(
-        trades
-          .filter((x) => x[0].endsWith(' Prime Set') && (!guideOnly || x[3]))
-          .sort((a, b) => a[0].localeCompare(b[0]))
-          .slice(0, 16),
-      )
-    )
-  const possible = findItems(trades, query)
-  if (!possible.length)
-    return empty('No matching listings in the Market catalog.')
-  if (possible[0][0].toLowerCase() !== query.toLowerCase())
-    return choices(possible.slice(0, 30))
+  const possible = query ? marketMatches(trades, query) : trades
+  const item = possible[0]
+  if (!item || !query || ![item[0].toLowerCase(),item[1]].includes(query.trim().toLowerCase())) {
+    const directory = browse(possible, !!query, recent, choices, icons)
+    host.innerHTML = directory.header
+    directory.bind(host)
+    return null
+  }
+  const samplesPanel = quotePanel(recent.get(item[5]))
+  const related = item[0].replace(/ Set$/, '').replace(/ Relic$/, ' Intact')
+  const details = '<div class="actions"><a href="#market">All items</a>' +
+    (index.some(row => row[0] === related) ? '<a href="' + link(related.endsWith(' Intact') ? 'relic' : 'items', related) + '">Item details</a>' : '') + '</div>'
   const select = (key, opts) =>
     '<select aria-label="' +
     key +
@@ -816,25 +835,33 @@ async function market() {
     }) +
     select('crossplay', { true: 'Crossplay', false: 'Same platform' }) +
     (possible[0][2]
-      ? '<input type="number" min="0" max="' +
+      ? '<label class="order-rank">Rank <input type="number" min="0" max="' +
         possible[0][2] +
-        '" name="rank" aria-label="Rank" placeholder="Rank" value="' +
+        '" name="rank" aria-label="Rank" placeholder="Any" value="' +
         e(params.get('rank')) +
-        '">'
+        '"></label>'
       : '') +
     '<button>Apply</button></form>'
   let result
   try {
-    result = await api('market?' + params)
-  } catch (err) {
-    return filters + empty(err.message)
+    const request = new URLSearchParams(params)
+    request.set('q', item[0])
+    result = await api('market?' + request)
+  } catch {
+    result = {guide:true, average:item[3], slug:item[1], unavailable:true}
   }
+  if (result.guide && !result.average && item[3]) result.average = item[3]
   const headline =
-    '<div class="market-title">' +
+    details + '<div class="market-title">' +
     thumb(possible[0][0]) +
     '<h2>' +
     e(possible[0][0]) +
     '</h2></div>'
+  if (result.guide && !result.average) {
+    return headline + (result.unavailable ? '<p>The price service is unavailable.</p>' : '') +
+      (samplesPanel || '<p>No recent WFInfo average or sampled orders for this item.</p>') +
+      '<div class="actions"><a href="https://warframe.market/items/' + e(item[1]) + '">View orders on Warframe.Market ↗</a></div>'
+  }
   if (result.guide) {
     const history = await fetch('./data/prices.json')
       .then((r) => r.json())
@@ -849,8 +876,7 @@ async function market() {
       (x) =>
         possible[0][0].endsWith(' Set') &&
         x[0].startsWith(possible[0][0].slice(0, -3)) &&
-        x[0] !== possible[0][0] &&
-        x[3],
+        x[0] !== possible[0][0],
     )
     return (
       headline +
@@ -882,9 +908,16 @@ async function market() {
       '<p>WFInfo provides averages without individual orders. The typical price uses the median of recent snapshots. Check live offers before trading.</p><a class="gold" href="https://warframe.market/items/' +
       e(result.slug) +
       '">View orders ↗</a></div>' +
-      (parts.length ? section('layers', 'Part averages') + choices(parts) : '')
+      samplesPanel +
+      (parts.length ? section('layers', 'Set parts') + choices(parts) : '')
     )
   }
+  const orderRow = (o) =>
+    '<div class="row order-row"><b>' + e(o.platinum) + ' platinum' +
+    (o.perTrade > 1 ? ' for ' + e(o.perTrade) : '') + '</b><span>' +
+    e(o.user.ingameName) + ' · ' + (o.user.status === 'ingame' ? 'In game' : 'Online') + '</span><span>Qty ' +
+    e(o.quantity) + (o.rank != null ? ' · Rank ' + e(o.rank) : '') +
+    (o.subtype ? ' · ' + e(o.subtype) : '') + '</span></div>'
   return (
     headline +
     filters +
@@ -896,14 +929,12 @@ async function market() {
         ' quotes · ' +
         result.band.excluded +
         ' outliers excluded</p>'
-      : '<p>Too few comparable orders for an outlier check.</p>') +
+      : '<p>Prices are checked separately by rank, variant and bundle size when at least five quotes match. ' +
+        (result.excluded || 0) + ' outliers excluded.</p>') +
     '<div class="panel">' +
-    (result.orders
-      .map(
-        (o) =>
-          `<div class="row"><b>${o.platinum} platinum${o.perTrade > 1 ? ' for ' + o.perTrade : ''}</b><span>${e(o.user.ingameName)} · ${e(o.user.status)}</span><span>Qty ${o.quantity}${o.rank != null ? ' · Rank ' + o.rank : ''}</span></div>`,
-      )
-      .join('') || empty('No matching online listings.')) +
+    (result.orders.slice(0, 3).map(orderRow).join('') || empty('No matching online listings.')) +
+    (result.orders.length > 3 ? '<details class="more-orders"><summary>Show ' +
+      (result.orders.length - 3) + ' more orders</summary>' + result.orders.slice(3).map(orderRow).join('') + '</details>' : '') +
     '</div><p>Checked ' +
     new Date(result.checked).toLocaleTimeString() +
     ' · <a class="gold" href="https://warframe.market/items/' +
@@ -1232,7 +1263,7 @@ async function route() {
   main.innerHTML =
     page === 'home'
       ? home()
-      : `<div class="wrap inner ${Object.hasOwn(pages, page) || ['creator', 'community'].includes(page) ? page : 'other'} ${!query && !params.has('card') ? 'landing' : ''}"><h1>${title}</h1>${page === 'profile' && !query && !params.has('card') ? "<p class='intro'>Look up a PC account to see career stats, gear, and appearance. Use your account ID if your name isn’t found.</p>" : ''}${search ? searchBox({ profile: 'Player name or PC account ID', market: 'Find an item or set', wiki: 'Search the Warframe Wiki', relic: 'Find a relic' }[page]) : ''}<div id="results">${empty('Loading...')}</div></div>`
+      : `<div class="wrap inner ${Object.hasOwn(pages, page) || ['creator', 'community'].includes(page) ? page : 'other'} ${!query && !params.has('card') ? 'landing' : ''}"><h1>${title}</h1>${page === 'profile' && !query && !params.has('card') ? "<p class='intro'>Look up a PC account to see career stats, gear, and appearance. Use your account ID if your name isn’t found.</p>" : ''}${search ? searchBox({ profile: 'Player name or PC account ID', market: 'Search mods, arcanes, relics, sets...', wiki: 'Search the Warframe Wiki', relic: 'Find a relic' }[page]) : ''}<div id="results">${empty('Loading...')}</div></div>`
   if (help[page]) {
     const heading = main.querySelector('h1')
     heading?.insertAdjacentHTML('beforeend',
@@ -1284,7 +1315,10 @@ async function route() {
       host.id = 'world'
       return world()
     } else if (page === 'profile') content = await profiles()
-    else if (page === 'market') content = await market()
+    else if (page === 'market') {
+      content = await market(host)
+      if (content === null) return
+    }
     else if (page === 'wiki') {
       const match = query && index.find((row) => row[0] === query)
       const record = match ? await recordFor(match) : null
@@ -1583,7 +1617,7 @@ Promise.all([
     .then((r) => r.json())
     .then((rows) => rows.forEach(([name, url]) => places.set(name, url)))
     .catch(() => {}),
-  api('config').catch(() => ({ market: false })),
+  api('config').catch(() => ({ priceGuide: true })),
   fetch('./data/releases.json')
     .then((r) => r.json())
     .catch(() => []),

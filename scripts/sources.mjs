@@ -88,11 +88,7 @@ export async function sources() {
           )
           .map((p) => [p.title, p.thumbnail.source]),
     ),
-    market
-      ? source('trades', 'https://api.warframe.market/v2/items', (x) =>
-          x.data.map((i) => [i.i18n.en.name, i.slug, i.maxRank]),
-        )
-      : [],
+    market ? import('./market.mjs').then(m => m.trades) : [],
     releases(),
   ])
 }

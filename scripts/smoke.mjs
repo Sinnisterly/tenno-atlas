@@ -400,6 +400,14 @@ try {
   await check('Patch notes', () => visit('#updates', '.notes .row p'))
   await check('Discord setup', () => visit('#discord', 'a[href="./setup.txt"]'))
   if (await page.locator('header a[href="#market"]').count()) {
+    await check('Market catalog and non-Prime lookups', async () => {
+      await visit('#market', '#market-items .entry')
+      assert.ok(await page.locator('.market-pages option').count() > 100)
+      await page.selectOption('#market-group','mod')
+      assert.ok(await page.locator('.market-pages option').count() > 30)
+      await visit('#market?q=Arcane%20Energize', '.market-title')
+      assert.ok(await page.locator('a[href="https://warframe.market/items/arcane_energize"]').count())
+    })
     await check('Market orders or WFInfo price guide', async () => {
       await visit('#market?q=Loki%20Prime%20Set', '#filters, .guide-price')
       if (await page.locator('.guide-price').count())

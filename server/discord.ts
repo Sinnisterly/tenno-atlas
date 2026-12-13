@@ -133,6 +133,7 @@ async function command(payload, env, origin) {
         Math.floor(Date.parse(data.checked) / 1000) +
         ':R>\n' +
         (data.orders
+          .slice(0, 3)
           .map(
             (o) =>
               o.platinum +

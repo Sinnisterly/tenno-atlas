@@ -445,3 +445,57 @@
     padding: 0 12px;
   }
 }
+
+.market-controls, .market-pages, .market-count {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.market-controls select, .market-pages select {
+  min-height: 44px;
+  font-size: 16px;
+  margin: 0;
+}
+.market-count {
+  color: var(--muted);
+  margin: 16px 0;
+  justify-content: space-between;
+}
+.market-pages:not([hidden]) { justify-content: center; margin: 22px auto; }
+.market-pages[hidden] { display: none; }
+.market-pages button:disabled { opacity: .55; cursor: default; }
+.market .entry > span:last-child { margin-top: auto; color: var(--gold); padding: 0 8px; line-height: 1.25; }
+.market .market-title { margin-top: 18px; }
+.quote-panel { padding: 20px; margin: 16px 0; }
+.quote-panel .row { padding: 12px 0; gap: 10px; }
+.quote-panel .row b { color: var(--gold); white-space: nowrap; }
+@media (max-width: 620px) {
+  .market-controls { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .market-controls select { width: 100%; min-width: 0; }
+  #market-sort { grid-column: 1 / -1; }
+  .market-pages { gap: 5px; }
+  .market-pages :is(button,select) { font-size: 15px; padding: 6px 9px; }
+}
+
+.market .entry > span:last-child {font-size:16px;}
+.market .entry > span:last-child small {margin-top:3px; text-wrap:balance;}
+.market-controls select:has(option:checked:not(:first-child)) {border-color:var(--gold);}
+@media (max-width:360px){ .market-controls select {padding-inline:5px; font-size:15px;} }
+
+.more-orders summary { padding: 14px; color: var(--gold); cursor: pointer; }
+.market .order-row {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);
+  gap: 6px 14px;
+  overflow-wrap: anywhere;
+}
+.order-rank { display: flex; gap: 8px; align-items: center; }
+.order-rank input { width: 80px; }
+.market .order-row > b { white-space: normal; color: var(--gold); }
+@media (max-width: 720px) {
+  .market .order-row { grid-template-columns: 1fr auto; padding: 12px 14px; }
+  .market .order-row > span:nth-child(2) { grid-area: 2 / 1 / 3 / -1; }
+  .market .order-row > span:last-child { max-width: 165px; text-align: right; }
+}
+.market .order-row span { white-space: normal; }

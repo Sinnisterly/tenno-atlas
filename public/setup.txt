@@ -9,8 +9,12 @@ The editor, local saves and share links work without a Discord account. For publ
 
 Each Discord account can publish up to 20 builds on this installation. One account gets one vote per build and cannot vote for its own work. A second click on the same vote removes it. Owners can remove their posts. Review abuse reports and database usage before opening the directory to a large group. Separate Discord accounts can still coordinate voting.
 
+The Pages workflow enables ATLAS_MARKET for the catalog build. It saves Warframe.Market item names and categories plus a seven-day sample of recent PC crossplay orders. Each refresh requests the catalog and recent feed once. Quotes are bids and asks, not completed trades. Custom Riven auctions and other contracts are separate from the item catalog. For a local catalog build, set ATLAS_MARKET=true before running npm run build.
+
 The standard GitHub Pages deployment reads the last published data/prices.json and adds up to one WFInfo sample every six hours. It keeps seven days of samples. Custom domains or clean local builds without the previous file may start with one sample. The typical price appears after five samples.
 The catalog build downloads public WFCD reward tables and wiki thumbnail links. Local builds reuse these files for six hours. If a download fails, the build uses cached data or the installed item package.
+
+Hosts with live orders enabled cache the item’s full order list for three minutes per platform and crossplay setting. Changing ranks or switching between buyers and sellers reuses that response. The web view shows three matching orders first. Expand the list to see the rest. Discord shows three.
 
 If your host cannot fetch Warframe.market orders, enable Market and add "MARKET_GUIDE_ONLY": "true" under vars in wrangler.host.json before deploying. This uses WFInfo averages and trade counts where available. Current listings open on Warframe.market. Leave the Discord Market command off in this mode. Running configure again replaces this local setting.
 Use a public GitHub repository for GitHub Pages and a Cloudflare Workers Free account with a workers.dev address. A Worker can serve both the site and API if you prefer to skip GitHub Pages. Discord support also uses D1 Free and one scheduled trigger. Stay on free plans. Requests can fail when usage reaches a quota. Monitor CPU, requests, and D1 usage in Cloudflare. Check https://developers.cloudflare.com/workers/platform/limits/ and https://developers.cloudflare.com/d1/platform/limits/.

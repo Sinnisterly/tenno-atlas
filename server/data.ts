@@ -171,9 +171,9 @@ export async function lookup(path, q, env) {
     if (!['pc', 'ps4', 'xbox', 'switch'].includes(platform))
       throw Error('Unknown platform.')
     const rank = q.get('rank')
-    const suffix = rank && /^\d{1,2}$/.test(rank) ? '?rank=' + rank : ''
+    if (rank && !/^\d{1,2}$/.test(rank)) throw Error('Invalid rank.')
     const live = () =>
-      remote(market + '/orders/item/' + item[1] + '/top' + suffix, 45, {
+      remote(market + '/orders/item/' + item[1], 180, {
         Platform: platform,
         Crossplay: String(
           platform !== 'switch' && q.get('crossplay') !== 'false',
@@ -199,7 +199,11 @@ export async function lookup(path, q, env) {
         checked: prices.headers.get('x-checked'),
       }
     }
-    const result = quotes((await r.json()).data[side], side, rank)
+    const rows = (await r.json()).data.filter(
+      o => o.type === side && o.visible !== false &&
+        ['ingame','online'].includes(o.user?.status),
+    )
+    const result = quotes(rows, side, rank)
     return {
       ...result,
       slug: item[1],

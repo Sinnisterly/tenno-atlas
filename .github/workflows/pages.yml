@@ -30,6 +30,7 @@ jobs:
         run: npm install --prefix work/refresh --ignore-scripts --no-audit --no-fund --no-save @wfcd/items@latest
       - run: npm run build
         env:
+          ATLAS_MARKET: 'true'
           ATLAS_ITEMS_DIR: work/refresh/node_modules/@wfcd/items/data/json
       - run: node scripts/check-catalog.mjs
       - uses: actions/configure-pages@v5
