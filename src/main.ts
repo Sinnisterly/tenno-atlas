@@ -15,6 +15,9 @@ import './hints.css'
 import './atlas.css'
 import './arsenal.css'
 import './motion.css'
+import './planner.css'
+import { setupTools } from './tools'
+import { readBook, byCode, relicURL, levels as refinements } from './relics'
 import { installHints } from './hints'
 import { modCard, inspectMod, bindPreview } from './mod-card'
 import { fieldGuides } from './field-guides'
@@ -42,6 +45,7 @@ import {
   ChevronRight,
   UserRound,
   Layers,
+  Bookmark, BookmarkCheck, Volume2, VolumeX, X, Target, Check, Pencil, ArrowLeft,
   createIcons,
 } from 'lucide'
 import {
@@ -60,6 +64,7 @@ const main = document.querySelector('main')
 const icons = () =>
   createIcons({
     icons: {
+      Bookmark, BookmarkCheck, Volume2, VolumeX, X, Target, Check, Pencil, ArrowLeft,
       Search,
       Globe2,
       Sun,
@@ -280,12 +285,13 @@ function wireSearch() {
         .slice(0, 6)
         .map(
           ([name, type]) =>
-            `<a href="${link(target, name)}">${thumb(name)}<b>${e(name)}</b><small>${e(target === 'market' ? 'Market' : type)}</small></a>`,
+            `<a href="${link(target==='items' && type==='Relics'?'relic':target, name)}">${thumb(name)}<b>${e(name)}</b><small>${e(target === 'market' ? 'Market' : type)}</small></a>`,
         )
         .join('')
       if (document.querySelector('#suggest i')) icons()
     }
     show(local)
+    if(target==='relic'&&!local.length){box.innerHTML='<a href="'+e(relicURL(q))+'">'+icon('target')+'<b>Find '+e(q)+' in relic rewards</b><small>Planner</small></a>';icons()}
     if (target === 'wiki' && q.length >= 2)
       timerId = window.setTimeout(async () => {
         if (!input.isConnected) return
@@ -320,7 +326,13 @@ function wireSearch() {
     cancel()
     event.preventDefault()
     $('#suggest').innerHTML = ''
-    const next = link(target, input.value.trim())
+    const value=input.value.trim()
+    const code=['items','relic'].includes(target) && byCode(value,index)
+    const next = code
+      ? link('relic', code)
+      : target === 'relic' && !findItems(index, value, 'Relics').length
+        ? relicURL(value)
+        : link(target, value)
     if (location.hash === next) void route()
     else location.hash = next
   }
@@ -357,7 +369,14 @@ setInterval(
 const section = (symbol, title, more = '') =>
   `<div class="heading"><h2>${icon(symbol)}${title}</h2>${more}</div>`
 function home() {
-  return `<div class="hero"><div class="wrap"><h1>Search the Origin System</h1>${searchBox()}<div class="popular">Popular ${['Wisp Prime', 'Galvanized Chamber', 'Axi A1'].map((x) => `<a href="${link('items', x)}">${x}</a>`).join('')}</div></div></div><div class="wrap">${whatsNew()}</div><div class="wrap" id="world">${empty('Loading world cycles...')}</div>`
+  const book = readBook()
+  const last = Object.keys(book.goals).reverse().find(name =>
+    !book.acquired?.[name] && book.goals[name]?.startsWith?.('#planner?'),
+  )
+  const resume = last
+    ? '<a href="' + e(book.goals[last]) + '" class="resume-goal">Resume · ' + e(last) + ' ' + icon('arrow-right') + '</a>'
+    : ''
+  return `<div class="hero"><div class="wrap"><h1>Search the Origin System</h1>${searchBox()}<div class="popular">Popular ${['Wisp Prime', 'Galvanized Chamber', 'Axi A1'].map((x) => `<a href="${x==='Axi A1'?link('relic','Axi A1 Intact'):link('items', x)}">${x}</a>`).join('')}</div><div class="quick-tools"><a href="#planner">${icon('target')}Relic Planner</a><a href="#rotations?fissures=1">${icon('orbit')}Void fissures</a><a href="#creator">${icon('layers')}Build creator</a></div>${resume}</div></div><div class="wrap">${whatsNew()}</div><div class="wrap" id="world">${empty('Loading world cycles...')}</div>`
 }
 let tier = 'All tiers'
 let missionType = 'All missions'
@@ -376,6 +395,7 @@ async function world() {
       .sort((a, b) => a.tierNum - b.tierNum || a.expiry.localeCompare(b.expiry))
     const more = page === 'rotations'
     const tiers = ['All tiers', ...new Set<string>(fissures.map((x) => x.tier))]
+    if(more && params.has('fissures') && tier!=='All tiers' && !tiers.includes(tier))tiers.push(tier)
     const types = ['All missions', ...Array.from(new Set<string>(fissures.map((x) => x.missionType).filter(Boolean))).sort()]
     if (!tiers.includes(tier)) tier = tiers[0]
     if (more && !types.includes(missionType)) missionType = types[0]
@@ -409,6 +429,8 @@ async function world() {
         x.choices.join(', '),
       ]),
     ]
+    const previousBack=host.querySelector('.back-plan')
+    const jump=more && params.has('fissures') && !host.querySelector('#fissures')
     const focused = host.contains(document.activeElement) ? document.activeElement.id : ''
     host.innerHTML =
       (more ? '<div class="rotation-jumps" role="group" aria-label="Jump to activity">' +
@@ -484,10 +506,20 @@ async function world() {
     $('#refresh').onclick = world
     show()
     icons()
+    if(previousBack)$('#fissures').prepend(previousBack)
+    if(jump){
+      const block=$('#fissures')
+      const back=document.querySelector('.back-plan')
+      if(back)block.prepend(back)
+      block.focus({preventScroll:true})
+      block.scrollIntoView()
+    }
     if (focused) document.getElementById(focused)?.focus({ preventScroll: true })
   } catch (err) {
     if (!host.isConnected) return
+    const previousBack=host.querySelector('.back-plan')
     host.innerHTML = empty(err.message) + '<button id="retry">Retry</button>'
+    if(previousBack)host.prepend(previousBack)
     host.querySelector('button').onclick = world
   }
 }
@@ -507,7 +539,7 @@ function itemLinks(rows) {
     '</div>'
   )
 }
-const refinements = ['Intact', 'Exceptional', 'Flawless', 'Radiant']
+
 type Odds = Map<string, Map<string, number>>
 
 function oddsTable(rows: Odds, relic = '', selected = '') {
@@ -524,7 +556,7 @@ function oddsTable(rows: Odds, relic = '', selected = '') {
     const max = Math.max(...chances.values())
     const differs = max > Math.min(...chances.values())
     const title = relic
-      ? `<a href="${link('items', name)}" data-gear="${e(name)}">${thumb(name)}${e(name)}</a>`
+      ? `<a href="${link('items', name)}" data-gear="${e(name)}">${thumb(name)}${e(name)}</a><a class="plan-reward" href="${e(relicURL(name,relic,selected))}" aria-label="Plan ${e(name)}">Plan</a>`
       : thumb(name + ' Relic') + e(name)
     const cells = refinements.map((level) => {
       const chance = chances.get(level)
@@ -544,12 +576,16 @@ function oddsTable(rows: Odds, relic = '', selected = '') {
 function splitDrops(drops) {
   const odds: Odds = new Map()
   const rest = [...drops].sort((a, b) => b[1] - a[1]).filter(([location, chance, amount]) => {
-    const match = location.match(/^((?:Axi|Lith|Meso|Neo|Requiem) \w+) Relic(?: \((Intact|Exceptional|Flawless|Radiant)\))?$/)
+    if (/^Requiem Eterna Relic$/i.test(location)) return true
+    const match = location.match(/^((?:Axi|Lith|Meso|Neo|Requiem|Vanguard) \w+) Relic(?: \((Intact|Exceptional|Flawless|Radiant)\))?$/)
     if (!match || amount || !Number.isFinite(chance)) return true
     const [, root, level = 'Intact'] = match
     if (!odds.has(root)) odds.set(root, new Map())
     const row = odds.get(root)
-    if (row.has(level)) return row.get(level) !== chance
+    if (row.has(level)) {
+      if(row.get(level)!==chance)row.set(level,Number((row.get(level)+chance).toFixed(4)))
+      return false
+    }
     row.set(level, chance)
     return false
   })
@@ -568,7 +604,8 @@ async function rewardOdds(root, current) {
     for (const [name, chance] of variant?.rewards || []) {
       if (!Number.isFinite(chance)) continue
       if (!odds.has(name)) odds.set(name, new Map())
-      odds.get(name).set(refinements[i], chance)
+      const row = odds.get(name)
+      row.set(refinements[i], Number(((row.get(refinements[i]) || 0) + chance).toFixed(4)))
     }
   })
   return oddsTable(odds, root, current.name.slice(root.length + 1))
@@ -692,7 +729,7 @@ async function items(onRecord) {
     : ''
   const mod =
     category === 'Mods' && (record.ranks?.length || record.maxRank != null)
-  return `<div class="panel detail">${mod ? inspectMod(record, thumb) : image ? '<img src="' + art(itemArt(name, image)) + '" alt="">' : icon('layers')}<div><small>${category}${ducats ? ' · ' + ducats + ' Ducats' : ''}</small><h2>${e(name)}</h2><p>${e(info || '')}</p><div class="facts">${e(facts.join(' · '))}</div>${mod ? overview(record) : ''}<div class="actions"><a href="${wiki(subject)}">Wiki ↗</a>${parent ? '<a href="' + link('items', parent) + '">' + e(parent) + '</a>' : ''}${builds ? '<a href="' + e(builds) + '">Builds</a>' : ''}${['Warframes', 'Primary', 'Secondary', 'Melee'].includes(category) ? '<a href="' + link('creator', name) + '">Create build</a>' : ''}<a hidden data-trade="${e(market)}" href="${link('market', market)}">Market</a></div></div></div>
+  return `<div class="panel detail">${mod ? inspectMod(record, thumb) : image ? '<img src="' + art(itemArt(name, image)) + '" alt="">' : icon('layers')}<div><small>${category}${ducats ? ' · ' + ducats + ' Ducats' : ''}</small><h2>${e(name)}</h2><p>${e(info || '')}</p><div class="facts">${e(facts.join(' · '))}</div>${mod ? overview(record) : ''}<div class="actions">${odds.size?'<a class="gold" href="'+e(relicURL(name))+'">Plan relics</a>':''}<a href="${wiki(subject)}">Wiki ↗</a>${parent ? '<a href="' + link('items', parent) + '">' + e(parent) + '</a>' : ''}${builds ? '<a href="' + e(builds) + '">Builds</a>' : ''}${['Warframes', 'Primary', 'Secondary', 'Melee'].includes(category) ? '<a href="' + link('creator', name) + '">Create build</a>' : ''}<a hidden data-trade="${e(market)}" href="${link('market', market)}">Market</a></div></div></div>
  ${mod ? '' : overview(record)}${purchase}${official(record)}<div id="guide" data-title="${e(subject)}"></div>
  ${parts.length ? section('layers', 'Components') + itemLinks(parts.map((n, i) => [n, record.sources?.[i] || 'Details'])) : ''}
  ${rewards.length ? section('layers', 'Relic rewards') + (comparison ? '<div class="panel">' + comparison + '</div>' : itemLinks(rewards.map(([n, ch]) => [n, ch + '%']))) : ''}
@@ -710,7 +747,7 @@ async function items(onRecord) {
              (amount ? e(amount) + ' · ' : '') +
              (m
                ? '<a class="gold" href="' +
-                 link('relic', m[1] + ' ' + (m[2] || 'Intact')) +
+                 link('relic', /^Requiem Eterna$/i.test(m[1]) ? 'Requiem Eterna Relic' : m[1] + ' ' + (m[2] || 'Intact')) +
                  '">' +
                  e(location) +
                  '</a>'
@@ -1205,6 +1242,7 @@ async function wikiDrops(record) {
         '">' +
         e(x.name) +
         '</a>' +
+        (odds.size?'<a class="back-plan" href="'+e(relicURL(x.name))+'">Plan relics</a>':'')+
         oddsTable(odds) +
         list.slice(0, 4).join('') +
         (list.length > 4
@@ -1246,7 +1284,7 @@ async function route() {
     .map(
       ([key, label]) =>
         '<a class="' +
-        (page === key ||
+        (page === key || (page==='planner' && key==='relic') ||
         (key === 'builds' && ['creator', 'community'].includes(page))
           ? 'active'
           : '') +
@@ -1260,6 +1298,7 @@ async function route() {
   const title =
     pages[page] ||
     {
+      planner: 'Relic Planner',
       creator: 'Build creator',
       community: 'Player builds',
       wiki: 'Wiki search',
@@ -1272,7 +1311,7 @@ async function route() {
   main.innerHTML =
     page === 'home'
       ? home()
-      : `<div class="wrap inner ${Object.hasOwn(pages, page) || ['creator', 'community'].includes(page) ? page : 'other'} ${!query && !params.has('card') ? 'landing' : ''}"><h1>${title}</h1>${page === 'profile' && !query && !params.has('card') ? "<p class='intro'>Look up a PC account to see career stats, gear, and appearance. Use your account ID if your name isn’t found.</p>" : ''}${search ? searchBox({ profile: 'Player name or PC account ID', market: 'Search mods, arcanes, relics, sets...', wiki: 'Search the Warframe Wiki', relic: 'Find a relic' }[page]) : ''}<div id="results">${empty('Loading...')}</div></div>`
+      : `<div class="wrap inner ${Object.hasOwn(pages, page) || ['creator', 'community'].includes(page) ? page : page==='planner'?'relic planning':'other'} ${!query && !params.has('card') ? 'landing' : ''}"><h1>${title}</h1>${page === 'profile' && !query && !params.has('card') ? "<p class='intro'>Look up a PC account to see career stats, gear, and appearance. Use your account ID if your name isn’t found.</p>" : ''}${search ? searchBox({ profile: 'Player name or PC account ID', market: 'Search mods, arcanes, relics, sets...', wiki: 'Search the Warframe Wiki', relic: 'Find a relic or reward' }[page]) : ''}<div id="results">${empty('Loading...')}</div></div>`
   if (help[page]) {
     const heading = main.querySelector('h1')
     heading?.insertAdjacentHTML('beforeend',
@@ -1289,6 +1328,21 @@ async function route() {
   if (page === 'home') return world()
   const host = $('#results')
   try {
+    if(page==='planner'){
+      const {planner}=await import('./planner')
+      if(host.isConnected)await planner(host,params,thumb,icons,index)
+      return
+    }
+    if (page === 'rotations' && params.has('fissures')) {
+      tier = params.get('tier') || 'All tiers'
+      missionType = 'All missions'
+      if(params.get('q')){
+        const back=new URLSearchParams(params)
+        back.delete('fissures');back.delete('tier')
+        host.insertAdjacentHTML('beforebegin','<a class="back-plan" href="#planner?'+e(back.toString())+'">'+icon('arrow-left')+'Back to plan · '+e(params.get('q'))+' · '+e(params.get('code'))+'</a>')
+        icons()
+      }
+    }
     let previewRecord
     let content = ''
     if (page === 'builds') {
@@ -1405,7 +1459,10 @@ async function route() {
           : '')
     } else if (page === 'discord' || page === 'admin')
       return await admin(host, base, api)
-    else content = await items((record) => (previewRecord = record))
+    else {
+      content = await items((record) => (previewRecord = record))
+      if(page==='relic'&&!previewRecord)content='<a href="#planner" class="open-planner">'+icon('target')+'Relic Planner <small>Find relics by reward</small>'+icon('arrow-right')+'</a>'+content
+    }
     if (id !== version) return
     host.innerHTML = content
     if (levelTop != null) {
@@ -1644,6 +1701,7 @@ Promise.all([
     playerBuilds = !!config.discord
     marketEnabled = config.market || guideOnly
     index = data
+    setupTools(index, marketEnabled, thumb, icons)
     installHints(data, recordFor, thumb, modIndex)
     route()
     window.onhashchange = route

@@ -1,6 +1,7 @@
 import { copyFileSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { sources } from './sources.mjs'
 import { extend } from './releases.mjs'
+import { rewardIndex } from '../src/relics.ts'
 const [drops, places, trades, featured] = await sources()
 if (
   process.env.GITHUB_ACTIONS === 'true' &&
@@ -140,7 +141,7 @@ function add(x, name, category, parent, cost) {
     drops: [
       ...new Map(
         [...baseDrops.map((d) => [d.location, d.chance]), ...linked]
-          .filter((d) => d[0] && Number.isFinite(d[1]))
+          .filter((d) => d[0] && !/\bundefined Relic\b/i.test(d[0]) && Number.isFinite(d[1]))
           .map((d) => [d.join('|').replace(/\|$/, ''), d]),
       ).values(),
     ],
@@ -313,6 +314,7 @@ buckets.forEach((data, i) =>
   writeFileSync(out + i + '.json', JSON.stringify(data)),
 )
 writeFileSync(out + 'index.json', JSON.stringify(index))
+writeFileSync(out + 'relics.json', JSON.stringify(rewardIndex(items.values())))
 console.log(index.length + ' catalog entries')
 
 const cosmetics = [...read('Skins'), ...read('Sigils')]

@@ -1,3 +1,4 @@
+import { bindSound, playEquipTone } from './sound'
 import { modCard, glyph, upgradeData } from './mod-card'
 import { upgrades } from './hints'
 import { choose } from './choose'
@@ -510,18 +511,7 @@ export async function editor(
       }
     }
     const tone = el('#equip-tone')
-    tone.hidden = !window.AudioContext
-    function setSound(enabled: boolean) {
-      tone.setAttribute('aria-pressed', String(enabled))
-      tone.title = enabled ? 'Mute equip sound' : 'Turn on equip sound'
-      tone.setAttribute('aria-label', 'Equip sound')
-    }
-    setSound(soundEnabled)
-    tone.onclick = () => {
-      soundEnabled = !soundEnabled
-      setSound(soundEnabled)
-      if (soundEnabled) playEquipTone()
-    }
+    bindSound(tone)
     function equip(name, i, keyboard = false) {
       const m = mods.get(name)
       if (!m || !fits(item, m, i) || plan.slots.some((s) => s.name === name)) {
@@ -537,7 +527,7 @@ export async function editor(
       if (keyboard) slot.focus()
       if (matchMedia('(prefers-reduced-motion: no-preference)').matches)
         slot.classList.add('equipping')
-      if (soundEnabled) playEquipTone()
+      void playEquipTone()
     }
     function showNotes(reading) {
       el('#read').setAttribute('aria-pressed', String(reading))
@@ -769,36 +759,5 @@ export async function editor(
       'beforeend',
       '<p role="status">' + e(err.message) + '</p>',
     )
-  }
-}
-
-let soundEnabled = false
-let audio: AudioContext | undefined
-
-async function playEquipTone() {
-  try {
-    audio ??= new AudioContext()
-    if (audio.state !== 'running') await audio.resume()
-    if (!soundEnabled) return
-    const now = audio.currentTime
-    // A short low strike followed by a higher resonant note.
-    for (const [pitch, delay, level, length] of [
-      [392, 0, 0.12, 0.17],
-      [784, 0.034, 0.085, 0.25],
-      [1176, 0.038, 0.032, 0.19],
-    ]) {
-      const start = now + delay
-      const note = audio.createOscillator()
-      const gain = audio.createGain()
-      note.frequency.value = pitch
-      gain.gain.setValueAtTime(0, start)
-      gain.gain.linearRampToValueAtTime(level, start + 0.007)
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + length)
-      note.connect(gain).connect(audio.destination)
-      note.start(start)
-      note.stop(start + length)
-    }
-  } catch {
-    // Audio can be unavailable even when the browser exposes AudioContext.
   }
 }
