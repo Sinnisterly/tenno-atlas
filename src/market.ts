@@ -1,3 +1,4 @@
+import type {Snapshot} from './analytics'
 import { priceBand } from './prices.ts'
 
 export type Trade = [
@@ -7,6 +8,7 @@ export type Trade = [
   number | null,
   string[],
   string?,
+  Snapshot?,
 ]
 export type Quote = [
   string,

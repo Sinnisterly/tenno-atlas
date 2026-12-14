@@ -107,3 +107,6 @@ Kullervo Prime artwork: https://www.warframe.com/prime-access
 Region and trader images: Warframe Wiki files Plains_of_Eidolon.png, Orb_Vallis.png, CambionDrift.jpg, DuviriLandscape.png and TennoCon2020BaroCropped.png at https://wiki.warframe.com/
 Warframe and its game art belong to Digital Extremes. Tenno Atlas is an independent fan project.
 Card font: Barlow Semi Condensed by Jeremy Tribby, SIL Open Font License, see server/OFL.txt.
+
+Platinum icon: https://wiki.warframe.com/images/PlatinumLarge.png (Digital Extremes).
+Market snapshots: https://warframe-app.digitalshopuy.com/ via https://github.com/eduair94/warframe. The Pages build checks the public catalog and mod rank data every six hours. Quotes expire after 24 hours. The site hides conflicting bids and asks.

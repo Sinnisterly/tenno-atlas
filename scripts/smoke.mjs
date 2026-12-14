@@ -413,8 +413,10 @@ try {
       if (await page.locator('.guide-price').count())
         assert.match(
           await page.locator('.guide-price h2').innerText(),
-          /\d+ platinum/,
+          /\d+/,
         )
+      if (await page.locator('.guide-price').count())
+        await page.waitForFunction(() => document.querySelector('.guide-price h2 img[alt="Platinum"]')?.naturalWidth > 0)
       assert.ok(
         await page.locator('#results a[href*="warframe.market/items"]').count(),
       )

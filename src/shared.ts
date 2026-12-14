@@ -152,3 +152,7 @@ export function playerCards(profile, stats, appearance, index, cosmetics) {
   }
   return cards
 }
+
+export function platinum(amount:unknown) {
+  return '<span class="platinum">' + escape(amount) + ' <img src="./platinum.png" alt="Platinum" title="Platinum" width="23" height="20"></span>'
+}

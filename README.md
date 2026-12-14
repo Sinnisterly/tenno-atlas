@@ -33,7 +33,7 @@ Try [Rifle Elementalist](https://sinnisterly.github.io/tenno-atlas/#wiki?q=Rifle
 | Task | Where to start |
 | --- | --- |
 | Find a blueprint | Look up [Gauss](https://sinnisterly.github.io/tenno-atlas/#wiki?q=Gauss) for mission rotations or [browse relics](https://sinnisterly.github.io/tenno-atlas/#relic) for Prime parts. |
-| Check a price | [Market](https://sinnisterly.github.io/tenno-atlas/#market) shows WFInfo price estimates and trade counts on the public site. Follow the item link for current listings. |
+| Check a price | [Market](https://sinnisterly.github.io/tenno-atlas/#market) compares bids and asks from [Warframe Market Analytics](https://warframe-app.digitalshopuy.com/), WFInfo averages, and sampled Warframe.Market orders. Check the timestamp, rank, and quantity before trading. |
 | Share a player card | [Profiles](https://sinnisterly.github.io/tenno-atlas/#profile) exports Career, Current loadout, Most used and Fashion as PNGs. If the lookup fails, follow the [PC import instructions](public/player-guide.txt). Keep your game log and raw profile data private. |
 | Catch up on changes | Read [PC patch summaries](https://sinnisterly.github.io/tenno-atlas/#updates) and open the official notes for details. |
 

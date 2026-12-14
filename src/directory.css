@@ -499,3 +499,34 @@
   .market .order-row > span:last-child { max-width: 165px; text-align: right; }
 }
 .market .order-row span { white-space: normal; }
+
+.analytics table {width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums;}
+.analytics th,.analytics td {text-align:right; border-top:1px solid var(--line); padding:10px 4px;}
+.analytics th:first-child {text-align:left;}
+.analytics td:last-child {color:var(--gold);}
+.analytics p {font-size:15px;}
+.market-count a:first-of-type {margin-left:auto;}
+@media(max-width:480px){
+  .analytics {padding:14px;}
+  .analytics table {font-size:15px;}
+  .analytics th:first-child {width:32%;}
+}
+
+.market-comparison {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));
+  gap:16px;
+  margin:16px 0;
+}
+.market-comparison .quote-panel {margin:0; min-width:0;}
+.market-comparison .quote-panel:only-child {max-width:720px;}
+.analytics p small {margin-top:4px;}
+body .platinum {
+  display:inline-flex;
+  gap:.25em;
+  white-space:nowrap;
+  align-items:center;
+  vertical-align:middle;
+  font-variant-numeric:tabular-nums;
+}
+body .platinum img {width:1.3em; height:1.12em; object-fit:contain; max-width:36px;}

@@ -1,3 +1,4 @@
+import {summary, analyticsPanel} from './analytics'
 import '@fontsource/barlow-semi-condensed/latin-600.css'
 import '@fontsource/barlow-semi-condensed/latin-700.css'
 import '@fontsource/source-sans-3/latin-400.css'
@@ -45,6 +46,7 @@ import {
 } from 'lucide'
 import {
   art,
+  platinum,
   cycles,
   escape as e,
   findItems,
@@ -167,6 +169,7 @@ document.addEventListener(
   'error',
   (event) => {
     const el = event.target
+    if (el instanceof HTMLImageElement && el.closest('.platinum')) el.replaceWith('pt')
     if (el instanceof HTMLImageElement && el.classList.contains('thumb')) {
       const fallback = document.createElement('span')
       fallback.className = 'thumb missing'
@@ -204,7 +207,7 @@ const help = {
   relic: 'Search by era and code, such as Axi A1. Switch refinement levels to compare reward chances.',
   rotations: 'Check mission restrictions before choosing your loadout. Times marked ≈ are estimates. Scroll down for trader stock.',
   wiki: 'Search for a specific item or filter the guides by topic. A mod’s stacking notes explain which damage bonuses add or multiply.',
-  market: 'Search all standard listings. WFInfo averages and sampled orders are estimates. Check current listings before trading.',
+  market: 'Analytics shows recent bids and asks. WFInfo shows averages. Samples are individual orders or medians from the past week. Check listings before trading.',
   profile: 'Enter a PC account ID or choose your game log. The log stays on your device. Only the ID is needed for a lookup.',
   updates: 'Open a summary to read the full PC patch notes. Check the version when comparing older builds.',
   discord: 'The website works without Discord. The setup guide covers bot registration, server alerts and self-hosting.',
@@ -741,6 +744,7 @@ async function priceCatalog() {
     fetch('./data/market.json').then(r => r.json()).catch(() => ({})),
   ]).then(async ([worker, snapshot]) => {
     const rows = mergeTrades(worker, snapshot.items || [])
+    for (const row of rows) row[6] = snapshot.analytics?.[row[1]]
     if (!rows.length) throw Error('Market data is unavailable. Try again shortly.')
     for (const [name,file] of Object.entries<string>(snapshot.art || {}))
       if (!images.has(name)) images.set(name, file)
@@ -773,13 +777,16 @@ async function market(host: HTMLElement) {
     if (page === 'market' && document.activeElement === $('#search input'))
       $('#search input').oninput()
   }
-  const choices = (rows, quotesOnly = false) =>
+  const choices = (rows, source = '') =>
     '<div class="gear-grid">' +
     rows
       .map(
-        ([name, , , price, , id]) =>
-          '<a class="row entry" data-tip="' + e(name) + '" data-description="' +
-          (!quotesOnly && price ? 'WFInfo average in platinum. Open for trade volume and recent prices.' :
+        (row) => {
+          const [name, , , price, , id] = row
+          const useSummary = source === 'analytics' || (!source && !price && (!recent.has(id) || row[6]?.ranks))
+          const quote = useSummary ? summary(row) : ''
+          return '<a class="row entry" data-tip="' + e(name) + '" data-description="' +
+          (quote ? 'A recent offer from Warframe Market Analytics. Open to check the time and compare prices.' : source !== 'quote' && price ? 'WFInfo average in platinum. Open for trade volume and recent prices.' :
             recent.has(id) ? 'Compare sampled bids and asks by rank and bundle size.' : 'View item details and check current orders on Warframe.Market.') + '" href="' +
           link('market', name) +
           '">' +
@@ -787,9 +794,10 @@ async function market(host: HTMLElement) {
           '<b>' +
           e(name) +
           '</b><span>' +
-          priceLabel(quotesOnly ? null : price, recent.get(id)) +
+          (quote || priceLabel(source === 'quote' ? null : price, recent.get(id))) +
           '</span>' +
-          '</a>',
+          '</a>'
+        }
       )
       .join('') +
     '</div>'
@@ -801,7 +809,8 @@ async function market(host: HTMLElement) {
     directory.bind(host)
     return null
   }
-  const samplesPanel = quotePanel(recent.get(item[5]))
+  const comparisons = analyticsPanel(item) + quotePanel(recent.get(item[5]))
+  const samplesPanel = comparisons ? '<div class="market-comparison">' + comparisons + '</div>' : ''
   const related = item[0].replace(/ Set$/, '').replace(/ Relic$/, ' Intact')
   const details = '<div class="actions"><a href="#market">All items</a>' +
     (index.some(row => row[0] === related) ? '<a href="' + link(related.endsWith(' Intact') ? 'relic' : 'items', related) + '">Item details</a>' : '') + '</div>'
@@ -858,8 +867,8 @@ async function market(host: HTMLElement) {
     e(possible[0][0]) +
     '</h2></div>'
   if (result.guide && !result.average) {
-    return headline + (result.unavailable ? '<p>The price service is unavailable.</p>' : '') +
-      (samplesPanel || '<p>No recent WFInfo average or sampled orders for this item.</p>') +
+    return headline + (result.unavailable ? '<p>The live lookup is unavailable.</p>' : '') +
+      (samplesPanel || '<p>No recent price data for this item.</p>') +
       '<div class="actions"><a href="https://warframe.market/items/' + e(item[1]) + '">View orders on Warframe.Market ↗</a></div>'
   }
   if (result.guide) {
@@ -881,7 +890,7 @@ async function market(host: HTMLElement) {
     return (
       headline +
       '<div class="panel guide-price"><small>WFInfo · Average price</small><h2>' +
-      (result.average ? e(result.average) + ' platinum' : 'No recent average') +
+      (result.average ? platinum(result.average) : 'No recent average') +
       '</h2>' +
       (result.volume != null
         ? '<p>Trade volume today <b>' +
@@ -892,12 +901,12 @@ async function market(host: HTMLElement) {
         : '') +
       (band
         ? '<h3>Typical price · ' +
-          Number(band.center.toFixed(2)) +
-          ' platinum</h3><p>' +
-          band.low +
+          platinum(Number(band.center.toFixed(2))) +
+          '</h3><p>' +
+          platinum(band.low) +
           ' to ' +
-          band.high +
-          ' platinum after excluding ' +
+          platinum(band.high) +
+          ' after excluding ' +
           band.excluded +
           ' unusual averages from ' +
           band.count +
@@ -913,7 +922,7 @@ async function market(host: HTMLElement) {
     )
   }
   const orderRow = (o) =>
-    '<div class="row order-row"><b>' + e(o.platinum) + ' platinum' +
+    '<div class="row order-row"><b>' + platinum(o.platinum) +
     (o.perTrade > 1 ? ' for ' + e(o.perTrade) : '') + '</b><span>' +
     e(o.user.ingameName) + ' · ' + (o.user.status === 'ingame' ? 'In game' : 'Online') + '</span><span>Qty ' +
     e(o.quantity) + (o.rank != null ? ' · Rank ' + e(o.rank) : '') +
@@ -923,8 +932,8 @@ async function market(host: HTMLElement) {
     filters +
     (result.band
       ? '<p>Median ' +
-        result.band.center +
-        ' platinum · ' +
+        platinum(result.band.center) +
+        ' · ' +
         result.band.count +
         ' quotes · ' +
         result.band.excluded +

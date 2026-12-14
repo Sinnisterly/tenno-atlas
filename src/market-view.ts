@@ -1,13 +1,14 @@
-import { escape as e } from './shared'
+import { summary } from './analytics'
+import { escape as e, platinum } from './shared'
 import { categories, sampleGroups, type Quote, type Trade } from './market'
 
 export function priceLabel(price: number, orders: Quote[]) {
-  if (price) return e(price) + ' pt<small>WFInfo average</small>'
+  if (price) return platinum(price) + '<small>WFInfo average</small>'
   if (!orders?.length) return 'Check orders'
   const { label, value, band } = sampleGroups(orders)[0]
   return (
-    e(value) +
-    ' pt<small>' +
+    platinum(value) +
+    '<small>' +
     (band ? 'Median ' : 'Sampled ') +
     e(label.replace('Seller', 'ask').replace('Buyer', 'bid')) +
     '</small>'
@@ -17,7 +18,7 @@ export function priceLabel(price: number, orders: Quote[]) {
 export function quotePanel(orders: Quote[]) {
   if (!orders?.length) return ''
   return (
-    '<section class="panel quote-panel"><h3>Warframe.Market · PC crossplay</h3><p>Sampled orders from the past week. A bid is a buyer’s offer. An ask is a seller’s price.</p>' +
+    '<section class="panel quote-panel"><h3>Sampled orders · PC crossplay</h3><p>Sampled orders from the past week. A bid is a buyer’s offer. An ask is a seller’s price.</p>' +
     sampleGroups(orders)
       .map(
         ({ label, time, value, band }) =>
@@ -34,8 +35,8 @@ export function quotePanel(orders: Quote[]) {
           ' · ' +
           e(new Date(time).toLocaleString()) +
           '</small></div><b>' +
-          e(value) +
-          ' pt</b></div>',
+          platinum(value) +
+          '</b></div>',
       )
       .join('') +
     '</section>'
@@ -46,7 +47,7 @@ export function browse(
   rows: Trade[],
   filtered: boolean,
   orders: Map<string, Quote[]>,
-  cards: (rows: Trade[], quotesOnly: boolean) => string,
+  cards: (rows: Trade[], source: string) => string,
   icons: () => void,
 ) {
   const groups = Object.entries(categories).filter(([, tag]) =>
@@ -59,9 +60,10 @@ export function browse(
     groups
       .map(([name, tag]) => '<option value="' + tag + '">' + name + '</option>')
       .join('') +
-    '</select><select id="market-source" aria-label="Price data"><option value="">All items</option><option value="avg">WFInfo</option><option value="quote">Samples</option></select>' +
+    '</select><select id="market-source" aria-label="Price data"><option value="">All items</option><option value="avg">WFInfo</option><option value="quote">Samples</option><option value="analytics">Analytics</option></select>' +
     sort +
     '</div><div class="market-count"><span role="status"></span>' +
+    '<a class="gold" href="https://warframe-app.digitalshopuy.com/">Market Analytics ↗</a>' +
     (filtered ? '<a class="gold" href="#market">Clear search</a>' : '') +
     '</div><div id="market-items"></div><div class="market-pages"><button type="button">Previous</button><select aria-label="Market page"></select><button type="button">Next</button></div>'
   const featured = [
@@ -89,14 +91,18 @@ export function browse(
       if (el.selectedIndex < 0) el.selectedIndex = 0
     }
     function draw(n = 0, move = false) {
-      const quotesOnly = source.value === 'quote'
+      const quotesOnly = ['quote', 'analytics'].includes(source.value)
       if (quotesOnly && sort.selectedIndex > 1) sort.selectedIndex = 0
       sort.options[2].disabled = sort.options[3].disabled = quotesOnly
       const list = rows.filter(
         (row) =>
           (!category.value || row[4]?.includes(category.value)) &&
           (!source.value ||
-            (source.value === 'avg' ? row[3] > 0 : orders.has(row[5]))),
+            (source.value === 'avg'
+              ? row[3] > 0
+              : source.value === 'analytics'
+                ? !!summary(row)
+                : orders.has(row[5]))),
       )
       if (sort.selectedIndex > 0 || !filtered)
         list.sort((a, b) => {
@@ -105,7 +111,7 @@ export function browse(
             const diff = rank(a) - rank(b)
             if (diff) return diff
             const priority = (row: Trade) =>
-              orders.has(row[5]) ? 0 : row[3] ? 1 : 2
+              orders.has(row[5]) ? 0 : row[3] || row[6] ? 1 : 2
             const priced = priority(a) - priority(b)
             if (priced) return priced
           }
@@ -141,7 +147,10 @@ export function browse(
           ' items'
         : 'No matching items'
       grid.innerHTML = list.length
-        ? cards(list.slice(start, start + size), source.value === 'quote')
+        ? cards(
+            list.slice(start, start + size),
+            source.value || (sort.selectedIndex > 1 ? 'avg' : ''),
+          )
         : '<p>Try another category or choose All items to include listings without prices.</p>'
       page.parentElement.hidden = total < 2
       page.innerHTML = Array.from(

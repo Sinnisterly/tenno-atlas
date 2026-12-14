@@ -1,4 +1,4 @@
-import { escape as e } from './shared'
+import { escape as e, platinum } from './shared'
 const articles = [
   {
     id: 'capacity',
@@ -177,7 +177,7 @@ const articles = [
       ],
       [
         'Compare the tradeoff',
-        'Suppose two spare parts are worth 45 Ducats each. If you would trade one for 4 platinum and the other for 12, exchanging the first for Ducats gives up less trade value. Those numbers are examples, not live offers.',
+        'Suppose two spare parts are worth 45 Ducats each. If you would trade one for 4 platinum and the other for 12 platinum, exchanging the first for Ducats gives up less trade value. Those numbers are examples, not live offers.',
       ],
     ],
     tip: 'Do the exchange in small batches. Stop as soon as you have enough for the purchase.',
@@ -198,7 +198,7 @@ export function fieldGuides(
   if (article) {
     document.title = article.name + ' | Tenno Atlas'
     host.innerHTML = `<article class="lesson"><a class="gold" href="#wiki">← Guides and tips</a><header>${thumb(article.image)}<div><small>${article.group}</small><h2>${e(article.name)}</h2><p>${e(article.lead)}</p></div></header>
-  ${article.steps.map(([name, text], i) => `<section><b>${i + 1}</b><div><h3>${e(name)}</h3><p>${e(text)}</p></div></section>`).join('')}
+  ${article.steps.map(([name, text], i) => `<section><b>${i + 1}</b><div><h3>${e(name)}</h3><p>${e(text).replace(/(\d+) platinum/gi, (_, amount) => platinum(amount))}</p></div></section>`).join('')}
   <aside>${e(article.tip)}</aside><div class="actions"><a href="${article.action[0]}">${article.action[1]} →</a></div>
   <h3>Sources</h3><div class="citations">${article.sources.map((name) => `<a href="https://wiki.warframe.com/w/${encodeURIComponent(name.replaceAll(' ', '_'))}">${e(name)} ↗</a>`).join('')}</div></article>`
     return

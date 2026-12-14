@@ -1,3 +1,4 @@
+import { refreshAnalytics } from './analytics.mjs'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 
 mkdirSync('public/data/', { recursive: true })
@@ -90,9 +91,18 @@ for (const group of ['Misc', 'Skins', 'Fish', 'Components']) {
     if (wanted.has(x.name) && x.imageName) art[x.name] = x.imageName
   }
 }
+const analyticsSource = 'https://warframe.digitalshopuy.com/'
+const [market, mods] = await Promise.all(['','endo_flip'].map(path =>
+  load(analyticsSource + path).catch(err => {
+    console.warn('Market Analytics unavailable', path, err.message)
+    return null
+  })
+))
+const analytics = refreshAnalytics(items, previous.analytics, market, mods?.mods)
+console.log(Object.keys(analytics).length, 'Market Analytics snapshots under 24 hours old')
 export const trades = items.map(([name, slug, rank]) => [name, slug, rank])
 writeFileSync(
   file,
-  JSON.stringify({ items, art, orders: [...orders.values()] }),
+  JSON.stringify({ items, art, analytics, orders: [...orders.values()] }),
 )
 console.log(items.length, 'Market items and', orders.size, 'sampled quotes')
